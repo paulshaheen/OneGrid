@@ -5,7 +5,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.41.2.15936",
-      "templateHash": "3588286434753107736"
+      "templateHash": "8802173121622671081"
     }
   },
   "parameters": {
@@ -637,7 +637,7 @@
             "_generator": {
               "name": "bicep",
               "version": "0.41.2.15936",
-              "templateHash": "16463322416042130794"
+              "templateHash": "16706891853204529938"
             }
           },
           "parameters": {
@@ -1223,58 +1223,94 @@
               ]
             },
             "geoCatalog": {
+              "condition": "[parameters('deployGeoCatalog')]",
               "existing": true,
               "type": "Microsoft.Orbital/geoCatalogs",
               "apiVersion": "2026-04-15",
-              "name": "[variables('effectiveGeoCatalogName')]"
+              "name": "[variables('effectiveGeoCatalogName')]",
+              "dependsOn": [
+                "geoCatalogModule"
+              ]
             },
             "ingestIdentity": {
+              "condition": "[parameters('deploySampleStorage')]",
               "existing": true,
               "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
               "apiVersion": "2023-01-31",
-              "name": "[variables('ingestIdentityName')]"
+              "name": "[variables('ingestIdentityName')]",
+              "dependsOn": [
+                "sampleStorageModule"
+              ]
             },
             "sampleStorage": {
+              "condition": "[parameters('deploySampleStorage')]",
               "existing": true,
               "type": "Microsoft.Storage/storageAccounts",
               "apiVersion": "2023-05-01",
-              "name": "[variables('sampleStorageName')]"
+              "name": "[variables('sampleStorageName')]",
+              "dependsOn": [
+                "sampleStorageModule"
+              ]
             },
             "fabricPlaneIdentity": {
+              "condition": "[variables('deployFabricPlaneEffective')]",
               "existing": true,
               "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
               "apiVersion": "2023-01-31",
-              "name": "[variables('fabricPlaneIdentityName')]"
+              "name": "[variables('fabricPlaneIdentityName')]",
+              "dependsOn": [
+                "fabricIdentityModule"
+              ]
             },
             "fabricCapacity": {
+              "condition": "[variables('createFabricCapacityEffective')]",
               "existing": true,
               "type": "Microsoft.Fabric/capacities",
               "apiVersion": "2023-11-01",
-              "name": "[variables('fabricCapacityName')]"
+              "name": "[variables('fabricCapacityName')]",
+              "dependsOn": [
+                "fabricCapacityModule"
+              ]
             },
             "chatAgentSite": {
+              "condition": "[variables('deployOneGridAppEffective')]",
               "existing": true,
               "type": "Microsoft.Web/sites",
               "apiVersion": "2023-12-01",
-              "name": "[variables('chatAgentAppName')]"
+              "name": "[variables('chatAgentAppName')]",
+              "dependsOn": [
+                "webAppModule"
+              ]
             },
             "openAi": {
+              "condition": "[parameters('deployAiAgent')]",
               "existing": true,
               "type": "Microsoft.CognitiveServices/accounts",
               "apiVersion": "2024-10-01",
-              "name": "[variables('openAiName')]"
+              "name": "[variables('openAiName')]",
+              "dependsOn": [
+                "foundryAccountModule"
+              ]
             },
             "auroraJobIdentity": {
+              "condition": "[variables('deployAuroraJob')]",
               "existing": true,
               "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
               "apiVersion": "2023-01-31",
-              "name": "[variables('auroraJobIdentityName')]"
+              "name": "[variables('auroraJobIdentityName')]",
+              "dependsOn": [
+                "auroraJobModule"
+              ]
             },
             "auroraJob": {
+              "condition": "[variables('deployAuroraJob')]",
               "existing": true,
               "type": "Microsoft.App/jobs",
               "apiVersion": "2024-03-01",
-              "name": "[variables('auroraJobName')]"
+              "name": "[variables('auroraJobName')]",
+              "dependsOn": [
+                "auroraJobModule"
+              ]
             },
             "chatAgentGeoCatalogAdmin": {
               "condition": "[and(variables('deployOneGridAppEffective'), parameters('deployGeoCatalog'))]",

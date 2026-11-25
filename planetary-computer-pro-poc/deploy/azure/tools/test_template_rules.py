@@ -177,6 +177,18 @@ class OrderingRuleTests(unittest.TestCase):
         failures = deps.check(template)
         self.assertTrue(any("ingest identity" in f for f in failures), failures)
 
+    def test_lookup_that_does_not_wait_for_its_module_fails(self):
+        template = copy.deepcopy(TEMPLATE)
+        template["resources"]["sampleStorage"]["dependsOn"] = []
+        failures = deps.check(template)
+        self.assertTrue(any("lookup sampleStorage" in f and "doesn't wait" in f for f in failures), failures)
+
+    def test_lookup_without_its_module_condition_fails(self):
+        template = copy.deepcopy(TEMPLATE)
+        template["resources"]["openAi"].pop("condition")
+        failures = deps.check(template)
+        self.assertTrue(any("lookup openAi" in f and "condition" in f for f in failures), failures)
+
     def test_main_template_is_split_into_modules(self):
         modules = [k for k, r in TEMPLATE["resources"].items() if r.get("type") == deps.DEPLOYMENTS]
         self.assertEqual(len(modules), 10, modules)

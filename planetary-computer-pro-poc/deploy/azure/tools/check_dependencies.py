@@ -281,6 +281,39 @@ def check(template: dict) -> list[str]:
             hits = [m.key for m in graph.find(*target) if m.key in reach]
             if hits:
                 failures.append(f"{rule.description}: {_label(rule.subject)} waits for {', '.join(sorted(hits))}")
+    return failures + check_lookups(template)
+
+
+def check_lookups(template: dict) -> list[str]:
+    """Root `existing` lookups of resources a module deploys must wait for that module and
+    carry its condition. With symbolic names (languageVersion 2.0), ARM reads a lookup as soon
+    as its own dependencies allow: without the dependency, a first deployment reads the
+    resource before the module creates it (ResourceNotFound); without the condition, the read
+    fails whenever the module is skipped."""
+    failures: list[str] = []
+    deployed_by: dict[tuple[str, str], tuple[str, str]] = {}
+    for symbol, resource in _resources(template):
+        if resource.get("type") != DEPLOYMENTS or resource.get("existing"):
+            continue
+        nested = resource.get("properties", {}).get("template")
+        if not isinstance(nested, dict):
+            continue
+        for _, inner in _resources(nested):
+            if not inner.get("existing"):
+                key = (inner["type"].lower(), normalize_name(inner.get("name")))
+                deployed_by[key] = (symbol, resource.get("condition", ""))
+    for symbol, resource in _resources(template):
+        if not resource.get("existing"):
+            continue
+        key = (resource["type"].lower(), normalize_name(resource.get("name")))
+        if key not in deployed_by:
+            continue
+        module, condition = deployed_by[key]
+        label = f"lookup {symbol} ({resource['type']} {key[1]})"
+        if module not in resource.get("dependsOn", []):
+            failures.append(f"{label} doesn't wait for {module}, which deploys it")
+        if resource.get("condition", "") != condition:
+            failures.append(f"{label} has condition {resource.get('condition', '(none)')!r}, not {module}'s {condition!r}")
     return failures
 
 

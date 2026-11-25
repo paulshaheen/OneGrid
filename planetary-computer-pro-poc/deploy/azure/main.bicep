@@ -541,43 +541,71 @@ module webAppModule 'modules/web-app.bicep' = if (deployOneGridAppEffective) {
 
 // ------------------------------------------------------------------------------------
 // Resources the modules deploy, looked up by name for the outputs, the provisioner settings
-// and the cross-module role assignments below. A lookup adds no dependency, so everything
-// that uses one also lists the module that deploys it in dependsOn.
+// and the cross-module role assignments below. ARM reads a lookup as soon as its own
+// dependencies allow, so each one carries its module's condition and waits for the module;
+// otherwise a first deployment reads it before it exists (tools/check_dependencies.py).
 // ------------------------------------------------------------------------------------
-resource geoCatalog 'Microsoft.Orbital/geoCatalogs@2026-04-15' existing = {
+resource geoCatalog 'Microsoft.Orbital/geoCatalogs@2026-04-15' existing = if (deployGeoCatalog) {
   name: effectiveGeoCatalogName
+  dependsOn: [
+    geoCatalogModule
+  ]
 }
 
-resource ingestIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+resource ingestIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = if (deploySampleStorage) {
   name: ingestIdentityName
+  dependsOn: [
+    sampleStorageModule
+  ]
 }
 
-resource sampleStorage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = {
+resource sampleStorage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = if (deploySampleStorage) {
   name: sampleStorageName
+  dependsOn: [
+    sampleStorageModule
+  ]
 }
 
-resource fabricPlaneIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+resource fabricPlaneIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = if (deployFabricPlaneEffective) {
   name: fabricPlaneIdentityName
+  dependsOn: [
+    fabricIdentityModule
+  ]
 }
 
-resource fabricCapacity 'Microsoft.Fabric/capacities@2023-11-01' existing = {
+resource fabricCapacity 'Microsoft.Fabric/capacities@2023-11-01' existing = if (createFabricCapacityEffective) {
   name: fabricCapacityName
+  dependsOn: [
+    fabricCapacityModule
+  ]
 }
 
-resource chatAgentSite 'Microsoft.Web/sites@2023-12-01' existing = {
+resource chatAgentSite 'Microsoft.Web/sites@2023-12-01' existing = if (deployOneGridAppEffective) {
   name: chatAgentAppName
+  dependsOn: [
+    webAppModule
+  ]
 }
 
-resource openAi 'Microsoft.CognitiveServices/accounts@2024-10-01' existing = {
+resource openAi 'Microsoft.CognitiveServices/accounts@2024-10-01' existing = if (deployAiAgent) {
   name: openAiName
+  dependsOn: [
+    foundryAccountModule
+  ]
 }
 
-resource auroraJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+resource auroraJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = if (deployAuroraJob) {
   name: auroraJobIdentityName
+  dependsOn: [
+    auroraJobModule
+  ]
 }
 
-resource auroraJob 'Microsoft.App/jobs@2024-03-01' existing = {
+resource auroraJob 'Microsoft.App/jobs@2024-03-01' existing = if (deployAuroraJob) {
   name: auroraJobName
+  dependsOn: [
+    auroraJobModule
+  ]
 }
 
 resource chatAgentGeoCatalogAdmin 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployOneGridAppEffective && deployGeoCatalog) {
