@@ -48,6 +48,7 @@ Keep these pages at hand while you plan and deploy:
 | [Known issues](known-issues.md) | Check current limitations, their workarounds, and their status |
 | [Cost estimate](cost-estimate.md) | Identify the cost drivers of each component and how to scale or pause them |
 | [Parameter reference](reference/parameters.md) | Look up every template parameter, its default, and the portal step that sets it |
+| [Change an existing deployment](brownfield.md) | Change settings and redeploy, or update only the web app |
 
 ## Deployment options
 

@@ -364,12 +364,43 @@ class SubscriptionEntryTests(unittest.TestCase):
                 self.assertIn("using '../../main.subscription.bicep'", twin.read_text(encoding="utf-8"))
 
 
+class BrownfieldTests(unittest.TestCase):
+    @staticmethod
+    def _snapshot(name):
+        path = snapshots.SNAPSHOT_DIR / f"{name}.snapshot.json"
+        return json.loads(path.read_text(encoding="utf-8"))["predictedResources"]
+
+    def _provisioner_identity(self, stamp):
+        ids = [r["id"] for r in self._snapshot(stamp)
+               if r["type"] == "Microsoft.ManagedIdentity/userAssignedIdentities" and r["name"].endswith(("fabricplane-identity", "-fabric"))]
+        self.assertEqual(len(ids), 1, ids)
+        return ids[0]
+
+    def test_update_app_runs_as_the_stamps_provisioner_identity(self):
+        for brownfield, stamp in (("brownfield-update-app-legacy", "everything"), ("brownfield-update-app-caf", "caf-tags")):
+            with self.subTest(brownfield=brownfield):
+                script = self._snapshot(brownfield)[0]
+                self.assertEqual(list(script["identity"]["userAssignedIdentities"]), [self._provisioner_identity(stamp)])
+
+    def test_update_app_runs_only_the_app_phases(self):
+        bf = json.loads((HERE.parent / "brownfield" / "update-app" / "azuredeploy.json").read_text(encoding="utf-8"))
+        text = json.dumps(bf)
+        self.assertIn("foundry,chatagent", text)
+        self.assertNotIn("parameters('phases')", text)
+
+    def test_stamp_output_leaves_out_the_refresh_secret(self):
+        value = TEMPLATE["outputs"]["appProvisionSettings"]["value"]
+        self.assertIn("REFRESH_SP_SECRET", json.dumps(value))
+        self.assertIn("filter(", json.dumps(value))
+
+
 class SnapshotScenarioTests(unittest.TestCase):
     def test_every_scenario_has_a_committed_snapshot(self):
         for param_file in sorted(snapshots.SNAPSHOT_DIR.glob("*.bicepparam")):
             with self.subTest(scenario=param_file.stem):
                 self.assertTrue(snapshots.snapshot_path(param_file).exists())
-                self.assertIn("using '../../main.bicep'", param_file.read_text(encoding="utf-8"))
+                self.assertRegex(param_file.read_text(encoding="utf-8"),
+                                 r"using '\.\./\.\./(main\.bicep|brownfield/[\w-]+/main\.bicep)'")
 
     def test_snapshots_contain_no_secret_values(self):
         for path in sorted(snapshots.SNAPSHOT_DIR.glob("*.snapshot.json")):

@@ -36,6 +36,7 @@ now fixed in the code, and what an earlier deployment needs, see
 | [Portal and template defaults differ](#portal-and-template-defaults-differ) | Portal form | By design |
 | [Sign-in wiring can't be turned off in the portal](#sign-in-wiring-cant-be-turned-off-in-the-portal) | Portal form | Open |
 | [A pre-created sign-in registration needs its redirect URI](#a-pre-created-sign-in-registration-needs-its-redirect-uri) | Provisioning | By design |
+| [The Azure Machine Learning workspace can fail on the Key Vault](#the-azure-machine-learning-workspace-can-fail-on-the-key-vault) | Aurora | Verify |
 | [Studio shared quota isn't available to the template](#studio-shared-quota-isnt-available-to-the-template) | Aurora | By design |
 | [The deploy wizard doesn't create GeoCatalog, Aurora, or the forecast job](#the-deploy-wizard-doesnt-create-geocatalog-aurora-or-the-forecast-job) | Deploy wizard | By design |
 | [The Foundry IQ manuals add-on targets a container app](#the-foundry-iq-manuals-add-on-targets-a-container-app) | Add-ons | Verify |
@@ -198,6 +199,22 @@ doesn't change the registration. It adds the redirect URI only to a registration
 - **Source:** [`deploy.ps1`](../../planetary-computer-pro-poc/infra/deploy.ps1)
   (`Phase-ChatAgent`).
 
+### The Azure Machine Learning workspace can fail on the Key Vault
+
+In a test deployment, creating the Aurora workspace (`deployAuroraModel`) failed with
+`Unauthorized`: the Azure Machine Learning service's identity wasn't allowed to perform
+`Microsoft.KeyVault/vaults/accessPolicies/write` on the workspace's Key Vault. The template
+creates that vault with Azure RBAC authorization (`enableRbacAuthorization`). The same
+failure occurred with the template before and after the module split, so it doesn't come
+from the split. It may depend on the tenant.
+
+- **Workaround:** Deploy without the Aurora model. Create the Azure Machine Learning
+  workspace and the Aurora endpoint in Azure Machine Learning studio, or in a separate
+  deployment whose Key Vault uses access policies.
+- **Status:** Verify. Confirm in your tenant before you rely on `deployAuroraModel`.
+- **Source:** [`aurora-workspace.bicep`](../../planetary-computer-pro-poc/deploy/azure/modules/aurora-workspace.bicep)
+  (`amlKeyVault`, `amlWorkspace`).
+
 ### Studio shared quota isn't available to the template
 
 Azure Machine Learning studio can deploy Aurora on shared quota to a temporary endpoint. That
@@ -272,6 +289,8 @@ the old behavior until you redeploy it from a ref and a package that include the
 | Portal and template text used an earlier name for the model service. | The text names Microsoft Foundry throughout. | No action needed. |
 | The provisioner's `chatagent` and `foundry` phases ran `az group create --tags` on the deployment's resource group, which could replace the group's existing tags. | The provisioner merges its `onegrid-deploy` and `onegrid-workspace` tags into the group, and tags what it creates with the template's `tags`. | Takes effect when the deployment fetches the provisioner from a ref with the fix (`oneGridRef`). Reapply any tags an earlier run removed. |
 | The template couldn't tag resources. | `tags` and `tagsByResource` apply to every resource that supports tags. | Redeploy with the tags you need. |
+| Re-running the data seed appended the eventhouse rows again. | Each eventhouse ingestion is tagged, and files already ingested are skipped; the lakehouse tables load with overwrite. | Takes effect when the deployment fetches the provisioner from a ref with the fix. Earlier duplicates stay; clear the table and re-seed to remove them. |
+| Changing a deployed stamp meant rebuilding its parameters by hand, and updating the web app meant a full redeployment. | `Export-OneGridParameters.ps1` rebuilds the parameter file, and `brownfield/update-app` publishes a package without redeploying; see [Change an existing deployment](brownfield.md). | Redeploy once so the stamp has the `appProvisionSettings` output that `update-app` reads. |
 
 ## Next steps
 

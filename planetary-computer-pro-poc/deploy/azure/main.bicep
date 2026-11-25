@@ -1001,3 +1001,9 @@ output managedIdentityNames array = [
   fabricPlaneIdentityName
   auroraJobIdentityName
 ]
+
+@description('What brownfield/update-app needs to re-run the app-plane provisioner against this stamp: the provisioner settings this deployment computed (without the refresh secret) and the stamp location.')
+output appProvisionSettings object = {
+  location: location
+  environment: filter(provisionCommonEnv, e => e.name != 'REFRESH_SP_SECRET')
+}

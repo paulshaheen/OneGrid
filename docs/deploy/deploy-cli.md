@@ -315,6 +315,9 @@ the shortcut, and the Aurora model.
 
 ## Redeploy
 
+[Change an existing deployment](brownfield.md) rebuilds the parameter file from a
+deployment and covers updating only the web app.
+
 Redeploying the same template into the same resource group is safe. Run the same `create`
 command with the same deployment name after you fix a prerequisite, such as capacity rights
 or a Fabric tenant setting, or to change a selection. Preview it with what-if first.

@@ -555,7 +555,10 @@ function Phase-Data {
         foreach ($it in $files) {
           if ($fail -ge $maxFail) { Log "  ABORT ingest '$tbl' - $fail failures hit. Skipping remaining $($total - $ok - $fail) file(s)." "Red"; break }
           $onelakeUrl = "https://onelake.dfs.fabric.microsoft.com/$ws/$lh/Files/$($it.rel)"
-          $csl = ".ingest into table ['$tbl'] (h'$onelakeUrl;impersonate') with (format='parquet')"
+          # Tag each file's extents and skip files already ingested, so re-running the data phase
+          # (a redeploy with deployOneGridData) doesn't append the same rows again.
+          $seedTag = "onegrid-seed:$($it.rel)"
+          $csl = ".ingest into table ['$tbl'] (h'$onelakeUrl;impersonate') with (format='parquet', ingestIfNotExists='[""$seedTag""]', tags='[""ingest-by:$seedTag""]')"
           $body = @{ db=$cfg.fabric.kqlDatabaseName; csl=$csl } | ConvertTo-Json; $ingestErr = $null
           try { Invoke-RestMethod -Uri "$($state.KustoUri)/v1/rest/mgmt" -Method Post -Headers @{ Authorization="Bearer $(KustoTok $state.KustoUri)"; "Content-Type"="application/json" } -Body $body | Out-Null }
           catch { $ingestErr = if ($_.ErrorDetails.Message) { $_.ErrorDetails.Message } else { $_.Exception.Message }; $fail++; Log "  ingest $tbl/$(Split-Path $it.rel -Leaf) FAILED ($fail/$maxFail): $ingestErr" "Yellow" }
