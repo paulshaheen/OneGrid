@@ -24,13 +24,17 @@ include:
     - PSRule.Rules.Azure
 
 input:
-  # Only expand the template (with its defaults), the full-solution test harness, and the
-  # shipped .bicepparam scenarios. Everything else in the repository is ignored.
+  # Only expand the entry points (with their defaults), the full-solution test harness, and the
+  # shipped .bicepparam scenarios. Modules under modules/ are analyzed through the entry points
+  # that call them, so they aren't listed. Everything else in the repository is ignored.
   pathIgnore:
     - '*'
     - '!planetary-computer-pro-poc/deploy/azure/main.bicep'
+    - '!planetary-computer-pro-poc/deploy/azure/main.subscription.bicep'
+    - '!planetary-computer-pro-poc/deploy/azure/brownfield/*/main.bicep'
     - '!planetary-computer-pro-poc/deploy/azure/tools/psrule/*.tests.bicep'
     - '!planetary-computer-pro-poc/deploy/azure/parameters/*.bicepparam'
+    - '!planetary-computer-pro-poc/deploy/azure/parameters/subscription/*.bicepparam'
 
 configuration:
   # Expand .bicep and .bicepparam files into resources (requires the Bicep CLI).

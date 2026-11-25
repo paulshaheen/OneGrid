@@ -185,18 +185,26 @@ def _ternary(expr):
 
 
 class Bicep:
-    """Just enough of Bicep to read main.bicep: params, single-line vars, resources and names."""
+    """Just enough of Bicep to read main.bicep and its modules: params, single-line vars,
+    resources, names, and the local modules main.bicep calls.
 
-    def __init__(self, text):
-        self.params, self.vars, self.resources = {}, {}, []
+    Modules follow one convention, enforced by the template tests: a module parameter has the
+    same name as the main.bicep variable or parameter it receives. A module's resource names
+    therefore resolve against main.bicep's variables, and a module resource's condition is its
+    own `if`, or else the module's."""
+
+    def __init__(self, text, path=None, read_modules=True):
+        self.params, self.vars, self.resources, self.modules = {}, {}, [], []
         lines = text.splitlines()
         i = 0
         while i < len(lines):
             line = lines[i]
-            if m := re.match(r"param (\w+) [\w\[\]]+(?: = (.+))?$", line):
+            if m := re.match(r"param (\w+) [\w\[\]?]+(?: = (.+))?$", line):
                 self.params[m.group(1)] = (m.group(2) or "").strip()
             elif m := re.match(r"var (\w+) = (.+)$", line):
                 self.vars[m.group(1)] = m.group(2).strip()
+            elif m := re.match(r"module (\w+) '([^']+)' = (?:if \((.*)\) )?\{", line):
+                self.modules.append({"symbol": m.group(1), "path": m.group(2), "condition": (m.group(3) or "").strip()})
             elif m := re.match(r"resource (\w+) '([^'@]+)@[^']*'( existing)? = (?:if \((.*)\) )?\{", line):
                 block = []
                 i += 1
@@ -209,9 +217,20 @@ class Bicep:
                 self.resources.append({
                     "symbol": m.group(1), "type": m.group(2), "existing": bool(m.group(3)),
                     "condition": (m.group(4) or "").strip(), "name": name.group(1).strip() if name else None,
-                    "parent": parent.group(1) if parent else None,
+                    "parent": parent.group(1) if parent else None, "module": None,
                 })
             i += 1
+        if read_modules and path is not None:
+            for module in self.modules:
+                if module["path"].startswith(("br:", "br/", "ts:", "ts/")):
+                    continue
+                child = Bicep((path.parent / module["path"]).read_text(encoding="utf-8"), read_modules=False)
+                for name, value in child.vars.items():
+                    self.vars.setdefault(name, value)
+                for r in child.resources:
+                    r["module"] = module["symbol"]
+                    r["condition"] = r["condition"] or module["condition"]
+                    self.resources.append(r)
 
     def resolve(self, expr):
         """Readable pattern for a Bicep string expression."""
@@ -265,10 +284,13 @@ class Bicep:
 
 def template_resources():
     """(shown, skipped, total): resources in reading order with depth, pattern, purpose and condition."""
-    bicep = Bicep(BICEP.read_text(encoding="utf-8"))
-    by_symbol = {r["symbol"]: r for r in bicep.resources}
+    bicep = Bicep(BICEP.read_text(encoding="utf-8"), path=BICEP)
+    # Modules may look up a resource another module deploys (`existing`); index the real one.
+    by_symbol = {r["symbol"]: r for r in bicep.resources if not r["existing"]}
     shown, skipped = [], []
-    for r in bicep.resources:
+    # A module's `existing` lookups point at resources declared elsewhere; they aren't declarations.
+    declared = [r for r in bicep.resources if not (r["existing"] and r["module"])]
+    for r in declared:
         if (r["existing"] or r["type"] in SKIP_TYPES or r["type"].endswith(SKIP_SUFFIXES)
                 or r["type"].startswith(SKIP_PREFIXES) or r["name"] is None):
             skipped.append(r)
@@ -302,7 +324,7 @@ def template_resources():
 
     for r in roots:
         visit(r, 0)
-    return ordered, skipped, len(bicep.resources)
+    return ordered, skipped, len(declared)
 
 
 # ----- sheet -----------------------------------------------------------------------------------------

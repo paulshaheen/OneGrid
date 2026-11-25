@@ -12,8 +12,8 @@
   to the job summary. Used by the `powershell` job in .github/workflows/validate-infra.yml.
 
 .PARAMETER Path
-  Scripts to check. Defaults to planetary-computer-pro-poc/deploy/azure/scripts/*.ps1,
-  planetary-computer-pro-poc/deploy/azure/tools/*.ps1 and planetary-computer-pro-poc/infra/deploy.ps1.
+  Scripts to check. Defaults to every *.ps1 under planetary-computer-pro-poc/deploy/azure
+  (recursively) and planetary-computer-pro-poc/infra/deploy.ps1.
 
 .PARAMETER SettingsPath
   PSScriptAnalyzer settings file. Defaults to PSScriptAnalyzerSettings.psd1 at the repository root.
@@ -40,11 +40,12 @@ $repoRoot = (Resolve-Path (Join-Path $PSScriptRoot '..' '..' '..' '..')).Path
 $inActions = $env:GITHUB_ACTIONS -eq 'true'
 if (-not $SettingsPath) { $SettingsPath = Join-Path $repoRoot 'PSScriptAnalyzerSettings.psd1' }
 if (-not $Path) {
+    # Every script under the template folder (deployment scripts, tools, brownfield solutions),
+    # plus the provisioner the deployment scripts clone and run.
     $Path = @(
-        Get-ChildItem -Path (Join-Path $repoRoot 'planetary-computer-pro-poc/deploy/azure/scripts') -Filter '*.ps1' -File
-        Get-ChildItem -Path (Join-Path $repoRoot 'planetary-computer-pro-poc/deploy/azure/tools') -Filter '*.ps1' -File
+        Get-ChildItem -Path (Join-Path $repoRoot 'planetary-computer-pro-poc/deploy/azure') -Filter '*.ps1' -File -Recurse
         Get-Item -Path (Join-Path $repoRoot 'planetary-computer-pro-poc/infra/deploy.ps1')
-    ) | ForEach-Object { $_.FullName }
+    ) | ForEach-Object { $_.FullName } | Sort-Object -Unique
 }
 
 function Get-RelativePath {

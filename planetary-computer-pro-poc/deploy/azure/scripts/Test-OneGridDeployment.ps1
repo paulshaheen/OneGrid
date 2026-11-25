@@ -20,7 +20,7 @@
     Telemetry       PiEvents row count and latest ingestion time (Kusto REST).
     Asset context   /api/watchlist returns rows.
     Geospatial      GeoCatalog state, STAC endpoint reachability, sample-assets container, app wiring.
-    AI              Azure OpenAI model deployment and the app's AI_DEFAULT_MODEL.
+    AI              Microsoft Foundry model deployment and the app's AI_DEFAULT_MODEL.
     Weather         Aurora endpoint, model deployment, forecast job and its latest execution,
                     weather-events.json schema, input cycle and publication time.
     Governance      The governance review endpoint rejects an unauthenticated request.
@@ -321,11 +321,32 @@ if ($deployment) {
         }
     }
 
-    $operations = Invoke-AzCli -Arguments (@('deployment', 'operation', 'group', 'list', '--resource-group', $ResourceGroupName, '--name', $DeploymentName) + $subArgs)
+    # Operations of the deployment and, recursively, of the nested deployments its modules
+    # create, so a failure is reported against the resource that failed rather than the module.
+    function Get-DeploymentOperation {
+        param([string] $Name, [int] $Depth = 0)
+        $result = Invoke-AzCli -Arguments (@('deployment', 'operation', 'group', 'list', '--resource-group', $ResourceGroupName, '--name', $Name) + $subArgs)
+        if (-not $result.Ok) { return [pscustomobject]@{ Ok = $false; Error = $result.Error; Operations = @() } }
+        $all = [System.Collections.Generic.List[object]]::new()
+        foreach ($op in @($result.Json)) {
+            $all.Add($op)
+            $target = $op.properties.targetResource
+            if ($Depth -lt 5 -and $target -and $target.resourceType -eq 'Microsoft.Resources/deployments' -and $target.resourceName) {
+                $nested = Get-DeploymentOperation -Name $target.resourceName -Depth ($Depth + 1)
+                if ($nested.Ok) { foreach ($n in $nested.Operations) { $all.Add($n) } }
+            }
+        }
+        return [pscustomobject]@{ Ok = $true; Error = ''; Operations = @($all) }
+    }
+
+    $operations = Get-DeploymentOperation -Name $DeploymentName
     if ($operations.Ok) {
-        $failedOps = @($operations.Json | Where-Object { $_.properties.provisioningState -eq 'Failed' })
-        if ($failedOps.Count) {
-            $list = @($failedOps | ForEach-Object {
+        # A failed module shows up as a failed nested deployment too; report the resources inside it.
+        $failedOps = @($operations.Operations | Where-Object { $_.properties.provisioningState -eq 'Failed' })
+        $failedResources = @($failedOps | Where-Object { $_.properties.targetResource.resourceType -ne 'Microsoft.Resources/deployments' })
+        if (-not $failedResources.Count) { $failedResources = $failedOps }
+        if ($failedResources.Count) {
+            $list = @($failedResources | ForEach-Object {
                     $target = $_.properties.targetResource
                     $msg = $_.properties.statusMessage.error
                     $text = if ($msg) { "$($msg.code): $($msg.message)" } else { [string]$_.properties.statusCode }
@@ -334,7 +355,7 @@ if ($deployment) {
                 })
             Add-Check -Row 'Provisioning' -Check 'Failed operations' -Status FAIL -Detail ($list -join ' | ') -Fix 'Fix the cause and redeploy (the template is idempotent).' -Evidence ([ordered]@{ failed = $list })
         } else {
-            Add-Check -Row 'Provisioning' -Check 'Failed operations' -Status PASS -Detail "none of $(@($operations.Json).Count) operations failed"
+            Add-Check -Row 'Provisioning' -Check 'Failed operations' -Status PASS -Detail "none of $(@($operations.Operations).Count) operations failed (including nested deployments)"
         }
     } else {
         Add-Check -Row 'Provisioning' -Check 'Failed operations' -Status WARN -Detail "cannot list operations: $($operations.Error)"
@@ -342,10 +363,16 @@ if ($deployment) {
 
     # Deployment scripts (in-template provisioners). retentionInterval is P1D, so the script
     # resources disappear a day after the run; the phase results stay in the outputs.
+    # Script names come from the deploymentScriptNames output when the template has it (the
+    # names depend on the naming convention); otherwise from the original fixed names.
+    $scriptNames = Get-Output 'deploymentScriptNames'
+    $appScriptName = if ($scriptNames -and $scriptNames.appProvision) { [string]$scriptNames.appProvision } else { 'pcpro-onegrid-provision-app' }
+    $fabricScriptName = if ($scriptNames -and $scriptNames.fabricProvision) { [string]$scriptNames.fabricProvision } else { 'pcpro-onegrid-provision-fabric' }
+    $imageScriptName = if ($scriptNames -and $scriptNames.auroraImageBuild) { [string]$scriptNames.auroraImageBuild } else { 'pcpro-aurora-image-build' }
     $expectedScripts = [ordered]@{}
-    if ($appEnabled) { $expectedScripts['pcpro-onegrid-provision-app'] = 'app plane' }
-    if ($fabricEnabled) { $expectedScripts['pcpro-onegrid-provision-fabric'] = 'Fabric plane' }
-    if ([bool](Get-Output 'auroraScheduleDeployed') -and (Test-Deployed (Get-Output 'auroraAcrName'))) { $expectedScripts['pcpro-aurora-image-build'] = 'Aurora image build' }
+    if ($appEnabled) { $expectedScripts[$appScriptName] = 'app plane' }
+    if ($fabricEnabled) { $expectedScripts[$fabricScriptName] = 'Fabric plane' }
+    if ([bool](Get-Output 'auroraScheduleDeployed') -and (Test-Deployed (Get-Output 'auroraAcrName'))) { $expectedScripts[$imageScriptName] = 'Aurora image build' }
     $scripts = Invoke-AzCli -Arguments (@('deployment-scripts', 'list', '--resource-group', $ResourceGroupName) + $subArgs)
     $present = if ($scripts.Ok) { @($scripts.Json) } else { @() }
     foreach ($name in $expectedScripts.Keys) {
@@ -774,7 +801,7 @@ if (-not (Test-Deployed $geoCatalogId)) {
 $aiEndpoint = [string](Get-Output 'aiAgentEndpoint')
 $aiDeploymentName = [string](Get-Output 'aiAgentDeployment')
 if (-not (Test-Deployed $aiEndpoint)) {
-    Add-Check -Row 'AI' -Check 'Azure OpenAI' -Status 'N/A' -Detail 'deployAiAgent was off'
+    Add-Check -Row 'AI' -Check 'Model deployment' -Status 'N/A' -Detail 'deployAiAgent was off'
 } else {
     $accounts = Invoke-AzCli -Arguments (@('cognitiveservices', 'account', 'list', '--resource-group', $ResourceGroupName) + $subArgs)
     $aiAccount = if ($accounts.Ok) { @($accounts.Json | Where-Object { ([string]$_.properties.endpoint).TrimEnd('/') -eq $aiEndpoint.TrimEnd('/') }) | Select-Object -First 1 } else { $null }
@@ -918,7 +945,7 @@ $opsFacts = [ordered]@{
     openAiModel         = "$(Get-DeploymentParameter 'openAiModelName') $(Get-DeploymentParameter 'openAiModelVersion')"
     historicalDataSeed  = Get-DeploymentParameter 'deployOneGridData'
     unifiedModel        = Get-DeploymentParameter 'deployUnifiedModel'
-    managedIdentities   = @('pcpro-ingest-identity', 'pcpro-fabricplane-identity', 'pcpro-aurora-job-identity')
+    managedIdentities   = $(if (Get-Output 'managedIdentityNames') { Get-Output 'managedIdentityNames' } else { @('pcpro-ingest-identity', 'pcpro-fabricplane-identity', 'pcpro-aurora-job-identity') })
 }
 Add-Check -Row 'Operations' -Check 'Operations review (manual)' -Status MANUAL -Detail 'alerts, refresh/job schedules, identity ownership, costs and recovery responsibilities' -Evidence $opsFacts
 

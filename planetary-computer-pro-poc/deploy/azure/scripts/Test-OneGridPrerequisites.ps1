@@ -24,7 +24,7 @@
     Fabric       New capacity: SKU offered in the region and capacity-unit quota. Existing capacity
                  (fabricCapacityId): it exists, is Active and is visible to the caller. Tenant setting
                  reminder.
-    AI           Azure OpenAI model/version/SKU offered in the region, TPM quota, and soft-deleted
+    AI           Microsoft Foundry model/version/SKU offered in the region, TPM quota, and soft-deleted
                  accounts that block a redeploy into the same resource group.
     Aurora       NC A100 v4 size offered to the subscription and Azure ML dedicated-core quota for it
                  (with the 20% managed-endpoint reserve), when the Aurora model is deployed.
@@ -305,8 +305,58 @@ function Test-ActionAllowed {
 }
 
 # ------------------------------------------------------------------------------------------
-# Template model (derived from main.bicep at run time; azuredeploy.json as a fallback)
+# Template model (derived from main.bicep and the local modules it calls at run time;
+# azuredeploy.json as a fallback)
 # ------------------------------------------------------------------------------------------
+# Modules follow one convention (tools/check_modules.py enforces it): a module parameter has the
+# same name as the main.bicep variable or parameter it receives. A module's variables and
+# resources can therefore be read as if they were in main.bicep, and a module resource's
+# condition is its own `if`, or else the module's.
+function Get-BicepResources {
+    param([string] $Text, [string] $ModuleCondition)
+    $pattern = "(?m)^resource\s+(\w+)\s+'([^'@]+)@([^']+)'\s+(existing\s+)?=\s*(?:if\s*\((.*?)\)\s*)?\{"
+    foreach ($m in [regex]::Matches($Text, $pattern)) {
+        $own = if ($m.Groups[5].Success) { $m.Groups[5].Value.Trim() } else { '' }
+        [pscustomobject]@{
+            Symbol     = $m.Groups[1].Value
+            Type       = $m.Groups[2].Value
+            ApiVersion = $m.Groups[3].Value
+            Existing   = $m.Groups[4].Success
+            Condition  = $(if ($own) { $own } else { [string]$ModuleCondition })
+        }
+    }
+}
+
+function Get-ArmResources {
+    # Every resource in a compiled template, including the templates of nested deployments.
+    param($Template)
+    $resources = if ($Template.resources -is [System.Collections.IDictionary]) { $Template.resources.GetEnumerator() | ForEach-Object { $_.Value } } else { $Template.resources }
+    foreach ($r in $resources) {
+        $r
+        if ($r.type -eq 'Microsoft.Resources/deployments' -and $r.properties -and $r.properties.template) {
+            Get-ArmResources -Template $r.properties.template
+        }
+    }
+}
+
+function Resolve-BicepName {
+    # Resolves a name variable made only of string literals and other such variables
+    # (for example '${namePrefix}-fabricplane-identity'); returns $null for anything else.
+    param([System.Collections.IDictionary] $Variables, [string] $Name, [int] $Depth = 0)
+    if ($Depth -gt 8 -or -not $Variables.Contains($Name)) { return $null }
+    $expr = ([string]$Variables[$Name]).Trim()
+    if ($expr -notmatch "^'(.*)'$") { return $null }
+    $body = $Matches[1]
+    $resolved = $body
+    foreach ($m in [regex]::Matches($body, '\$\{(\w+)\}')) {
+        $inner = Resolve-BicepName -Variables $Variables -Name $m.Groups[1].Value -Depth ($Depth + 1)
+        if ($null -eq $inner) { return $null }
+        $resolved = $resolved.Replace($m.Value, $inner)
+    }
+    if ($resolved -match '\$\{') { return $null }
+    return $resolved
+}
+
 function Read-TemplateModel {
     $model = [ordered]@{
         Source           = ''
@@ -334,21 +384,29 @@ function Read-TemplateModel {
         foreach ($m in [regex]::Matches($text, '(?m)^var\s+(\w+)\s*=\s*(.+?)\s*$')) {
             $model.Variables[$m.Groups[1].Value] = $m.Groups[2].Value
         }
-        $pattern = "(?m)^resource\s+(\w+)\s+'([^'@]+)@([^']+)'\s+(existing\s+)?=\s*(?:if\s*\((.*?)\)\s*)?\{"
-        $model.Resources = @(foreach ($m in [regex]::Matches($text, $pattern)) {
-                [pscustomobject]@{
-                    Symbol     = $m.Groups[1].Value
-                    Type       = $m.Groups[2].Value
-                    ApiVersion = $m.Groups[3].Value
-                    Existing   = $m.Groups[4].Success
-                    Condition  = $(if ($m.Groups[5].Success) { $m.Groups[5].Value.Trim() } else { '' })
-                }
-            })
+        $resources = [System.Collections.Generic.List[object]]::new()
+        foreach ($r in Get-BicepResources -Text $text) { $resources.Add($r) }
+        $allText = $text
+        foreach ($module in [regex]::Matches($text, "(?m)^module\s+(\w+)\s+'([^']+)'\s+=\s*(?:if\s*\((.*?)\)\s*)?\{")) {
+            $modulePath = Join-Path $DeployDir $module.Groups[2].Value
+            if (-not (Test-Path -LiteralPath $modulePath)) { continue }   # registry modules and missing files
+            $moduleText = Get-Content -LiteralPath $modulePath -Raw
+            $allText += "`n" + $moduleText
+            foreach ($m in [regex]::Matches($moduleText, '(?m)^var\s+(\w+)\s*=\s*(.+?)\s*$')) {
+                if (-not $model.Variables.Contains($m.Groups[1].Value)) { $model.Variables[$m.Groups[1].Value] = $m.Groups[2].Value }
+            }
+            $condition = if ($module.Groups[3].Success) { $module.Groups[3].Value.Trim() } else { '' }
+            foreach ($r in Get-BicepResources -Text $moduleText -ModuleCondition $condition) {
+                # A module's `existing` lookups point at resources declared elsewhere.
+                if (-not $r.Existing) { $resources.Add($r) }
+            }
+        }
+        $model.Resources = @($resources)
         $allowed = [regex]::Match($text, '@allowed\(\[(?<list>[^\]]*)\]\)\s*param\s+location\s+string')
         if ($allowed.Success) {
             $model.AllowedLocations = @([regex]::Matches($allowed.Groups['list'].Value, "'([^']+)'") | ForEach-Object { $_.Groups[1].Value })
         }
-        $fx = [regex]::Match($text, "linuxFxVersion:\s*'([^']+)'")
+        $fx = [regex]::Match($allText, "linuxFxVersion:\s*'([^']+)'")
         if ($fx.Success) { $model.LinuxFxVersion = $fx.Groups[1].Value }
     } elseif (Test-Path -LiteralPath $CompiledTemplatePath) {
         # Fallback: compiled template. Conditions are ARM expressions and are not evaluated.
@@ -359,7 +417,7 @@ function Read-TemplateModel {
             if ($p.Value.ContainsKey('defaultValue') -and -not ([string]$p.Value.defaultValue).StartsWith('[')) { $model.Defaults[$p.Key] = $p.Value.defaultValue }
         }
         $model.AllowedLocations = @($arm.parameters.location.allowedValues)
-        $resources = if ($arm.resources -is [System.Collections.IDictionary]) { $arm.resources.GetEnumerator() | ForEach-Object { $_.Value } } else { $arm.resources }
+        $resources = @(Get-ArmResources -Template $arm | Where-Object { $_.type -ne 'Microsoft.Resources/deployments' })
         $model.Resources = @(foreach ($r in $resources) {
                 $typeParts = ([string]$r.type) -split '@'
                 [pscustomobject]@{
@@ -410,6 +468,11 @@ if (-not $template.Source) {
     Write-Host "Cannot find main.bicep or azuredeploy.json next to this script ($DeployDir)." -ForegroundColor Red
     exit 1
 }
+
+$FabricIdentityName = Resolve-BicepName -Variables $template.Variables -Name 'fabricPlaneIdentityName'
+if (-not $FabricIdentityName) { $FabricIdentityName = 'pcpro-fabricplane-identity' }
+$NamePrefix = Resolve-BicepName -Variables $template.Variables -Name 'namePrefix'
+if (-not $NamePrefix) { $NamePrefix = 'pcpro' }
 
 $script:SelectionKnown = [bool]$ParameterFile
 $paramValues = @{}
@@ -795,15 +858,15 @@ if ($fabricApplies -eq 'no') {
                 if ($stateText -eq 'Active') { Add-Result -Area 'Fabric' -Check 'Existing capacity' -Status PASS -Detail $detail }
                 else { Add-Result -Area 'Fabric' -Check 'Existing capacity' -Status FAIL -Detail $detail -Fix "Resume it: az fabric capacity resume --resource-group <rg> --capacity-name $capacityName (or from the portal)." -Applies $existingApplies }
                 $admins = @($capRes.Json.properties.administration.members)
-                $identity = if ($rgExists) { Invoke-AzCli -Arguments @('identity', 'show', '--name', 'pcpro-fabricplane-identity', '--resource-group', $ResourceGroupName, '--subscription', $SubscriptionId) } else { $null }
+                $identity = if ($rgExists) { Invoke-AzCli -Arguments @('identity', 'show', '--name', $FabricIdentityName, '--resource-group', $ResourceGroupName, '--subscription', $SubscriptionId) } else { $null }
                 if ($identity -and $identity.Ok) {
                     if ($admins -contains [string]$identity.Json.principalId) {
-                        Add-Result -Area 'Fabric' -Check 'Capacity admin for the deployment identity' -Status PASS -Detail 'pcpro-fabricplane-identity is a capacity administrator'
+                        Add-Result -Area 'Fabric' -Check 'Capacity admin for the deployment identity' -Status PASS -Detail "$FabricIdentityName is a capacity administrator"
                     } else {
-                        Add-Result -Area 'Fabric' -Check 'Capacity admin for the deployment identity' -Status WARN -Detail 'pcpro-fabricplane-identity exists but is not a capacity administrator' -Fix "Add its object ID ($($identity.Json.principalId)) as a capacity admin, or give it Contributor on the capacity in the Fabric Admin portal."
+                        Add-Result -Area 'Fabric' -Check 'Capacity admin for the deployment identity' -Status WARN -Detail "$FabricIdentityName exists but is not a capacity administrator" -Fix "Add its object ID ($($identity.Json.principalId)) as a capacity admin, or give it Contributor on the capacity in the Fabric Admin portal."
                     }
                 } else {
-                    Add-Result -Area 'Fabric' -Check 'Capacity admin for the deployment identity' -Status WARN -Detail 'pcpro-fabricplane-identity is created by the first deployment and needs Contributor or Admin rights on this capacity' -Fix 'After the first run, add the identity as a capacity admin in the Fabric Admin portal and redeploy (safe to repeat).'
+                    Add-Result -Area 'Fabric' -Check 'Capacity admin for the deployment identity' -Status WARN -Detail "$FabricIdentityName is created by the first deployment and needs Contributor or Admin rights on this capacity" -Fix 'After the first run, add the identity as a capacity admin in the Fabric Admin portal and redeploy (safe to repeat).'
                 }
             } else {
                 Add-Result -Area 'Fabric' -Check 'Existing capacity' -Status FAIL -Detail "cannot read $($capacityId): $($capRes.Error)" -Fix 'Check the resource ID and that the account has at least Reader on the capacity.' -Applies $existingApplies
@@ -825,7 +888,7 @@ if ($fabricApplies -eq 'no') {
                     $status = if ($match.state -eq 'Active') { 'PASS' } else { 'FAIL' }
                     Add-Result -Area 'Fabric' -Check 'Capacity access (Fabric)' -Status $status -Detail "$($match.displayName) [$($match.id)] $($match.sku) in $($match.region) is $($match.state) and visible to the caller" -Fix 'Resume the capacity before deploying; the Fabric plane cannot create its workspace on a paused capacity.' -Applies $existingApplies
                 } else {
-                    Add-Result -Area 'Fabric' -Check 'Capacity access (Fabric)' -Status WARN -Detail 'the capacity is not in the list of capacities the caller can use' -Fix 'Ask a capacity admin to add you (and later pcpro-fabricplane-identity) as admin or contributor on the capacity.' -Applies $existingApplies
+                    Add-Result -Area 'Fabric' -Check 'Capacity access (Fabric)' -Status WARN -Detail 'the capacity is not in the list of capacities the caller can use' -Fix 'Ask a capacity admin to add you (and later $FabricIdentityName) as admin or contributor on the capacity.' -Applies $existingApplies
                 }
             } catch {
                 Add-Result -Area 'Fabric' -Check 'Capacity access (Fabric)' -Status WARN -Detail "Fabric REST call failed: $($_.Exception.Message)" -Applies $existingApplies
@@ -834,15 +897,15 @@ if ($fabricApplies -eq 'no') {
             Add-Result -Area 'Fabric' -Check 'Capacity access (Fabric)' -Status WARN -Detail 'cannot get a Fabric API token for the signed-in account' -Fix 'Sign in with an account in the Fabric tenant (az login) and re-run.' -Applies $existingApplies
         }
     }
-    Add-Result -Area 'Fabric' -Check 'Fabric tenant setting (manual)' -Status WARN -Detail "cannot be read from Azure: 'Service principals can create workspaces, connections, and deployment pipelines' must be enabled for pcpro-fabricplane-identity or a group containing it" -Fix 'Ask a Fabric administrator to confirm it in the Fabric Admin portal > Tenant settings.' -Applies $fabricApplies
+    Add-Result -Area 'Fabric' -Check 'Fabric tenant setting (manual)' -Status WARN -Detail "cannot be read from Azure: 'Service principals can create workspaces, connections, and deployment pipelines' must be enabled for $FabricIdentityName or a group containing it" -Fix 'Ask a Fabric administrator to confirm it in the Fabric Admin portal > Tenant settings.' -Applies $fabricApplies
 }
 
 # ------------------------------------------------------------------------------------------
-# Azure OpenAI (AI agent)
+# Microsoft Foundry model (AI agent)
 # ------------------------------------------------------------------------------------------
 $aiApplies = Get-Applies 'aiAgent'
 if ($aiApplies -eq 'no') {
-    Add-Skip -Area 'AI' -Check 'Azure OpenAI model' -Why 'the AI agent is not selected'
+    Add-Skip -Area 'AI' -Check 'Microsoft Foundry model' -Why 'the AI agent is not selected'
 } else {
     $modelName = [string](Get-Setting 'openAiModelName')
     $modelVersion = [string](Get-Setting 'openAiModelVersion')
@@ -871,27 +934,27 @@ if ($aiApplies -eq 'no') {
     if ($quota) {
         $available = [int]$quota.limit - [int]$quota.currentValue
         if ($available -ge $capacity) {
-            Add-Result -Area 'AI' -Check 'Azure OpenAI quota' -Status PASS -Detail "$quotaName available $available (need $capacity thousand TPM)"
+            Add-Result -Area 'AI' -Check 'Microsoft Foundry quota' -Status PASS -Detail "$quotaName available $available (need $capacity thousand TPM)"
         } else {
-            Add-Result -Area 'AI' -Check 'Azure OpenAI quota' -Status FAIL -Detail "$quotaName available $available, need $capacity (limit $($quota.limit), used $($quota.currentValue))" -Fix 'Lower openAiCapacity, free quota from another deployment, or request more in the Foundry portal (Quotas).' -Applies $aiApplies
+            Add-Result -Area 'AI' -Check 'Microsoft Foundry quota' -Status FAIL -Detail "$quotaName available $available, need $capacity (limit $($quota.limit), used $($quota.currentValue))" -Fix 'Lower openAiCapacity, free quota from another deployment, or request more in the Foundry portal (Quotas).' -Applies $aiApplies
         }
     } else {
         $why = if ($usages.Ok) { "$quotaName not listed" } else { $usages.Error }
-        Add-Result -Area 'AI' -Check 'Azure OpenAI quota' -Status WARN -Detail "cannot read quota ($why)" -Fix 'Check the quota in the Foundry portal > Management > Quota.' -Applies $aiApplies
+        Add-Result -Area 'AI' -Check 'Microsoft Foundry quota' -Status WARN -Detail "cannot read quota ($why)" -Fix 'Check the quota in the Foundry portal > Management > Quota.' -Applies $aiApplies
     }
     if ($ResourceGroupName) {
         $deleted = Invoke-AzCli -Arguments @('cognitiveservices', 'account', 'list-deleted', '--subscription', $SubscriptionId)
         if ($deleted.Ok) {
-            $rgPattern = '/resourceGroups/' + [regex]::Escape($ResourceGroupName) + '/deletedAccounts/pcpro-oai-'
+            $rgPattern = '/resourceGroups/' + [regex]::Escape($ResourceGroupName) + "/deletedAccounts/$NamePrefix-oai-"
             $blocking = @($deleted.Json | Where-Object { [string]$_.id -imatch $rgPattern })
             if ($blocking.Count) {
                 $names = ($blocking | ForEach-Object { "$($_.name) ($($_.location))" }) -join ', '
-                Add-Result -Area 'AI' -Check 'Soft-deleted Azure OpenAI accounts' -Status FAIL -Detail "$names was deleted from $ResourceGroupName and still holds the name the template derives for this resource group" -Fix "Purge it first: az cognitiveservices account purge --name <name> --resource-group $ResourceGroupName --location <location>" -Applies $aiApplies
+                Add-Result -Area 'AI' -Check 'Soft-deleted Microsoft Foundry accounts' -Status FAIL -Detail "$names was deleted from $ResourceGroupName and still holds the name the template derives for this resource group" -Fix "Purge it first: az cognitiveservices account purge --name <name> --resource-group $ResourceGroupName --location <location>" -Applies $aiApplies
             } else {
-                Add-Result -Area 'AI' -Check 'Soft-deleted Azure OpenAI accounts' -Status PASS -Detail "none from $ResourceGroupName"
+                Add-Result -Area 'AI' -Check 'Soft-deleted Microsoft Foundry accounts' -Status PASS -Detail "none from $ResourceGroupName"
             }
         } else {
-            Add-Result -Area 'AI' -Check 'Soft-deleted Azure OpenAI accounts' -Status WARN -Detail "cannot list deleted accounts: $($deleted.Error)" -Applies $aiApplies
+            Add-Result -Area 'AI' -Check 'Soft-deleted Microsoft Foundry accounts' -Status WARN -Detail "cannot list deleted accounts: $($deleted.Error)" -Applies $aiApplies
         }
     }
 }
@@ -1007,7 +1070,7 @@ $categoryText = @{
     'allowed-locations'      = @('Allowed locations', "the region $Location must be allowed for resources and resource groups", "Confirm $Location is in the policy's allowed list.")
     'resource-types'         = @('Allowed / not allowed resource types', 'GeoCatalog, Fabric capacity, deploymentScripts, Azure ML or Container Apps may be denied', 'Review the policy''s type list against the Providers results above.')
     'keyvault-purge'         = @('Key Vault deletion protection', 'the Aurora Azure ML key vault does not enable purge protection', 'Request an exemption for the Aurora resources, or leave deployAuroraModel off.')
-    'ai-local-auth'          = @('AI services local auth', 'the Azure OpenAI account keeps key access enabled', 'Request an exemption, or confirm the policy effect is Audit.')
+    'ai-local-auth'          = @('AI services local auth', 'the Microsoft Foundry account keeps key access enabled', 'Request an exemption, or confirm the policy effect is Audit.')
 }
 $assignments = @()
 $pa = Invoke-AzCli -Arguments @('policy', 'assignment', 'list', '--scope', $subscriptionScope, '--disable-scope-strict-match', '--subscription', $SubscriptionId)

@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import check_dependencies as deps  # noqa: E402
+import check_modules  # noqa: E402
 import snapshots  # noqa: E402
 
 TEMPLATE = json.loads((HERE.parent / "azuredeploy.json").read_text(encoding="utf-8"))
@@ -145,6 +146,66 @@ class OrderingRuleTests(unittest.TestCase):
         template["resources"]["geoCatalog"]["dependsOn"] = []
         failures = deps.check(template)
         self.assertTrue(any("ingest identity" in f for f in failures), failures)
+
+
+MAIN_FIXTURE = """param location string
+var siteName = 'app-${uniqueString(resourceGroup().id)}'
+var deployApp = true
+
+module web 'modules/web.bicep' = if (deployApp) {
+  name: 'web'
+  params: {
+    location: location
+    siteName: siteName
+  }
+}
+"""
+
+MODULE_FIXTURE = """param location string
+param siteName string
+
+resource site 'Microsoft.Web/sites@2023-12-01' = {
+  name: siteName
+  location: location
+}
+"""
+
+
+class ModuleConventionTests(unittest.TestCase):
+    def check(self, main_text, module_text=MODULE_FIXTURE):
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root_dir = Path(tmp)
+            (root_dir / "modules").mkdir()
+            (root_dir / "main.bicep").write_text(main_text, encoding="utf-8")
+            (root_dir / "modules" / "web.bicep").write_text(module_text, encoding="utf-8")
+            return check_modules.check(root_dir / "main.bicep")
+
+    def test_conforming_module_passes(self):
+        self.assertEqual(self.check(MAIN_FIXTURE), [])
+
+    def test_renamed_argument_fails(self):
+        problems = self.check(MAIN_FIXTURE.replace("siteName: siteName", "siteName: 'other'"))
+        self.assertTrue(any("pass `siteName: siteName`" in p for p in problems), problems)
+
+    def test_unknown_and_missing_parameters_fail(self):
+        problems = self.check(MAIN_FIXTURE.replace("    siteName: siteName\n", "    planName: planName\n"))
+        self.assertTrue(any("`planName` isn't a parameter" in p for p in problems), problems)
+        self.assertTrue(any("required parameter `siteName`" in p for p in problems), problems)
+
+    def test_location_default_fails(self):
+        module = MODULE_FIXTURE.replace("param location string", "param location string = resourceGroup().location")
+        problems = self.check(MAIN_FIXTURE, module)
+        self.assertTrue(any("resourceGroup().location" in p for p in problems), problems)
+
+    def test_duplicate_deployed_symbol_fails(self):
+        main_text = MAIN_FIXTURE + "\nresource site 'Microsoft.Web/sites@2023-12-01' = {\n  name: 'x'\n}\n"
+        problems = self.check(main_text)
+        self.assertTrue(any("`site` is also deployed" in p for p in problems), problems)
+
+    def test_repository_template_follows_the_conventions(self):
+        self.assertEqual(check_modules.check(HERE.parent / "main.bicep"), [])
 
 
 class SnapshotScenarioTests(unittest.TestCase):

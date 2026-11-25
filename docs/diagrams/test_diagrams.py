@@ -100,6 +100,35 @@ class SheetTests(unittest.TestCase):
         letters = sorted({str(n) for n, _, _ in self.sheets["landing_zone"].steps})
         self.assertEqual(letters, list("ABCDEFGH"))
 
+    def test_naming_parser_reads_modules(self):
+        import tempfile
+        from sheets.naming import Bicep
+
+        main_text = ("var namePrefix = 'pcpro'\n"
+                     "var siteName = '${namePrefix}-app-${uniqueString(resourceGroup().id)}'\n"
+                     "module web 'modules/web.bicep' = if (deployOneGridAppEffective) {\n"
+                     "  name: 'web'\n"
+                     "  params: {\n"
+                     "    siteName: siteName\n"
+                     "  }\n"
+                     "}\n")
+        module_text = ("param siteName string\n"
+                       "resource site 'Microsoft.Web/sites@2023-12-01' = {\n"
+                       "  name: siteName\n"
+                       "}\n"
+                       "resource store 'Microsoft.Storage/storageAccounts@2023-05-01' existing = {\n"
+                       "  name: 'x'\n"
+                       "}\n")
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "modules").mkdir()
+            (root / "modules" / "web.bicep").write_text(module_text, encoding="utf-8")
+            bicep = Bicep(main_text, path=root / "main.bicep")
+        site = next(r for r in bicep.resources if r["symbol"] == "site")
+        self.assertEqual(site["module"], "web")
+        self.assertEqual(site["condition"], "deployOneGridAppEffective")
+        self.assertEqual(bicep.resolve(site["name"]), "pcpro-app-<unique>")
+
     def test_validator_rejects_bad_layouts(self):
         sheet = engine.Sheet("t", "e", "t", "s", width=700, height=500)
         sheet.card("a", 40, 300, 200, "A title far too long to fit inside this card", ["x"], icon="app-service")
