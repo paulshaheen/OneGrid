@@ -55,6 +55,10 @@ release tag, including the code the deployment fetches, is pinned to that releas
 
 ## Components
 
+If a resource provider the template needs isn't registered in the subscription, a warning at
+the top of the tab names it. Register it (`az provider register --namespace <name>`) before
+you deploy, or ask your platform team.
+
 **Components to deploy** is a multi-select list with **Select all**. It sets one switch
 parameter per component.
 
@@ -85,6 +89,20 @@ Below the list, the storage policy controls set the [storage policy exemption](g
 | **Exempt this deployment's storage from storage policies** | `exemptStorageFromPolicy` | Cleared | Tags the storage accounts with the exemption tag and runs the deployment scripts on a dedicated tagged storage account. Check it only with an approved exemption |
 | **Policy exemption tag name** | `storagePolicyExemptionTagName` | `SecurityControl` | The tag name your policy honors. Shown and required when the box is checked |
 | **Policy exemption tag value** | `storagePolicyExemptionTagValue` | `Ignore` | The tag value your policy honors. Shown and required when the box is checked |
+
+## Naming and tags
+
+| Control | Parameter | Default | What it controls |
+| --- | --- | --- | --- |
+| **Resource names** | `namingConvention` | **OneGrid names** (`legacy`) | **OneGrid names** keeps the names earlier versions used, such as `pcpro-onegrid-app-<unique>`; keep it to update an existing deployment in place. **Cloud Adoption Framework names** (`caf`) builds `<type>-<prefix>-<environment>-<region>` names and adds `workload` and `environment` tags |
+| **Workload prefix** | `workloadPrefix` | `og` | 2 to 5 lowercase letters or numbers, starting with a letter. Shown with Cloud Adoption Framework names |
+| **Environment** | `environmentType` | `dev` | `dev`, `test`, or `prod`. Shown with Cloud Adoption Framework names |
+| **Tags** | `tagsByResource` | None | Tags per resource type. Apply a tag to all types, or only to some |
+
+Choose the naming convention before the first deployment: switching an existing deployment
+deploys a second set of resources. The design guide's
+[resource organization and naming](../architecture/design-guide.md#resource-organization-and-naming)
+shows both sets of names.
 
 ## App modules
 
@@ -119,12 +137,10 @@ selected.
 
 | Control | Parameter | Default | What it controls |
 | --- | --- | --- | --- |
-| **Model deployment name** | `openAiDeploymentName` | `gpt-5-mini` | The name of the model deployment in the Microsoft Foundry account: 2 to 64 letters, numbers, dots, dashes, or underscores. The web app uses this name as its default model |
-
-The model, version, deployment type, and capacity aren't on the form. The template deploys
-`gpt-5-mini` version `2025-08-07` as `GlobalStandard` with 10,000 tokens per minute. Change
-them from the [command line](deploy-cli.md) with `openAiModelName`, `openAiModelVersion`,
-`openAiSkuName`, and `openAiCapacity`.
+| **Deployment type** | `openAiSkuName` | **Global Standard** | Where requests are processed: Global Standard in any Azure region, Data Zone Standard within the data zone, Standard in this region |
+| **Model** | `openAiModelName`, `openAiModelVersion` | `gpt-5-mini (2025-08-07)` | The models Microsoft Foundry offers in the region with the selected deployment type, read live from Azure. If the list can't be read, it offers the default model |
+| **Throughput (thousands of tokens per minute)** | `openAiCapacity` | `10` | The deployment's rate limit. It must fit your Microsoft Foundry quota in the region |
+| **Model deployment name** | `openAiDeploymentName` | blank | The deployment's name: 2 to 64 letters, numbers, dots, dashes, or underscores. Leave it blank to use the model's name. The web app uses it as its default model |
 
 ### Aurora weather model
 
@@ -135,7 +151,7 @@ Aurora model for me** or supply an asset ID, and you have dedicated quota.
 | Control | Parameter | Default | What it controls |
 | --- | --- | --- | --- |
 | **GPU instance type** | `auroraInstanceType` | `Standard_NC24ads_A100_v4` | The VM size of the Aurora deployment. Aurora requires an A100-class size |
-| **Deploy the Aurora model for me (official published asset)** | `createAuroraModelDeployment` | Cleared | Deploys `azureml://registries/azureml/models/Aurora/versions/4` to the endpoint. With zero dedicated A100 quota, this fails with a capacity error |
+| **Deploy the Aurora model for me (official published asset)** | `createAuroraModelDeployment` | Cleared | Deploys `azureml://registries/azureml/models/Aurora/versions/4` to the endpoint. When you check it, the form reads your Azure Machine Learning quota and shows an error if fewer than 29 dedicated cores are free in the Standard NCADSA100v4 family (24 plus the 20% managed-endpoint reserve) |
 | **Aurora model asset ID (optional)** | `auroraModelAssetId` | blank | A specific registry model asset to deploy. Shown only when the box above is cleared. Leave it blank to deploy the workspace and endpoint only |
 
 ### Aurora forecast job
@@ -163,7 +179,9 @@ is selected.
 | **Create a new Fabric capacity for me** | `createFabricCapacity` | Cleared | Creates a new F-SKU capacity in the resource group. It's billed hourly until you pause or delete it |
 | **New Fabric capacity SKU** | `fabricCapacitySku` | `F2` | The new capacity's size, from `F2` to `F2048`. Shown when the box is checked |
 | **Capacity admin (email or object id, optional)** | `fabricCapacityAdmin` | blank | A person to add as a capacity administrator, by user principal name or object ID. Shown when the box is checked |
-| **Existing Fabric capacity (resource ID or GUID)** | `fabricCapacityId` | blank | The capacity to deploy onto. Shown and required when the box is cleared |
+| **Existing Fabric capacity** | `fabricCapacityId` | **Select one** | How to choose an existing capacity: select one in a subscription you can see, or enter its ID. Shown when the box is cleared |
+| **Fabric capacity** | `fabricCapacityId` | blank | The capacity picker. If the capacity you select isn't active (it's paused, for example), the form shows a warning: resume it before you deploy |
+| **Fabric capacity (resource ID or GUID)** | `fabricCapacityId` | blank | The capacity's resource ID or GUID, for a capacity the picker doesn't list, such as a Trial or P-SKU capacity. Shown when you choose to enter its ID |
 | **Fabric workspace name** | `fabricWorkspaceName` | `OneGrid` | The Fabric workspace's display name: 1 to 64 letters, numbers, spaces, dashes, or underscores |
 | **Build the unified asset model (recommended)** | `deployUnifiedModel` | Checked | Generates the conformed `og.*` tables and the `OneGridModelImport` model that the dashboards and chat use. Shown when the Fabric plane and web app are both selected. Needs a refresh identity |
 

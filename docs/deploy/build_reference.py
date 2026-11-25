@@ -244,6 +244,8 @@ def _literal(text: str) -> tuple[bool, Any]:
         return (end == len(text)), value
     if text in ("true", "false"):
         return True, text == "true"
+    if text == "{}":
+        return True, {}
     if re.fullmatch(r"-?\d+", text):
         return True, int(text)
     if text.startswith("[") and text.endswith("]"):
@@ -420,6 +422,19 @@ def _is_ref(node: Any) -> bool:
     return isinstance(node, Call) and node.name in ("steps", "basics", "location")
 
 
+def _value_refs(node: Any) -> list[Any]:
+    """Controls a value comes from: both branches of an if(), or the references inside a call."""
+    if _is_ref(node):
+        return [] if node.name == "location" else [node]
+    if not isinstance(node, Call):
+        return []
+    args = node.args[1:] if node.name == "if" else node.args
+    out = []
+    for arg in args:
+        out.extend(_value_refs(arg))
+    return out
+
+
 def _has_ref(node: Any) -> bool:
     if _is_ref(node):
         return True
@@ -443,6 +458,8 @@ class Control:
 
     @property
     def label(self) -> str:
+        if self.element.get("type") == "Microsoft.Common.TagsByResource":
+            return "Tags"
         label = self.element.get("label", self.element.get("name"))
         if isinstance(label, dict):  # PasswordBox
             label = label.get("password", self.element.get("name"))
@@ -452,8 +469,14 @@ class Control:
         el, kind = self.element, self.element.get("type")
         if kind == "Microsoft.Common.CheckBox":
             return bool(el.get("defaultValue", False))
-        if kind == "Microsoft.Common.DropDown":
+        if kind == "Microsoft.Solutions.ResourceSelector":
+            return ""  # nothing is selected until the user picks a resource
+        if kind == "Microsoft.Common.TagsByResource":
+            return {}
+        if kind in ("Microsoft.Common.DropDown", "Microsoft.Common.OptionsGroup"):
             options = el.get("constraints", {}).get("allowedValues", [])
+            if isinstance(options, str):
+                raise LookupError("the options come from a live lookup on the form")
             dv = el.get("defaultValue")
             if el.get("multiselect"):
                 return [item["value"] if isinstance(item, dict) else item for item in dv or []]
@@ -528,8 +551,11 @@ class PortalForm:
         out = []
         for control in self.controls():
             required = control.element.get("constraints", {}).get("required")
-            if (self._truthy(required, False) and self.visible_by_default(control)
-                    and control.default() in ("", [], None)):
+            try:
+                blank = control.default() in ("", [], None)
+            except LookupError:
+                blank = False  # a live list always offers its default option
+            if self._truthy(required, False) and self.visible_by_default(control) and blank:
                 out.append((by_path.get((control.step, tuple(control.path)), ""), control))
         return out
 
@@ -567,6 +593,22 @@ class PortalForm:
             return not values[0]
         if name == "parse":
             return json.loads(values[0])
+        if name == "equals":
+            return values[0] == values[1]
+        if name == "first":
+            return values[0][0] if values[0] else None
+        if name == "last":
+            return values[0][-1] if values[0] else None
+        if name == "split":
+            return str(values[0]).split(values[1])
+        if name == "int":
+            return int(values[0])
+        if name == "coalesce":
+            return next((v for v in values if v is not None), None)
+        if name == "concat":
+            return "".join(str(v) for v in values)
+        if name == "toLower":
+            return str(values[0]).lower()
         raise ValueError(f"unsupported function {name}")
 
     def form_default(self, param: str) -> tuple[bool, Any]:
@@ -613,6 +655,19 @@ class PortalForm:
             control = self.resolve(value)
             info["step"] = control.step
             info["where"] = " › ".join([*control.sections, control.label])
+        else:
+            # Computed from controls, for example first(split(model, '|')), or one of two
+            # controls chosen by an inner if(): name every control that supplies the value.
+            controls = [self.resolve(ref) for ref in _value_refs(value)]
+            controls = [c for c in controls if c is not None]
+            if controls:
+                info["step"] = controls[0].step
+                labels = []
+                for c in controls:
+                    text = " › ".join([*c.sections, c.label])
+                    if text not in labels:
+                        labels.append(text)
+                info["where"] = " or ".join(labels)
         for cond in conditions:
             text = self._condition(cond)
             if text:
@@ -620,6 +675,10 @@ class PortalForm:
         return info
 
     def _condition(self, node: Any) -> str | None:
+        if (isinstance(node, Call) and node.name == "equals" and _is_ref(node.args[0])
+                and isinstance(node.args[1], Lit)):
+            control = self.resolve(node.args[0])
+            return f"*{control.label}* is *{control.option_label(node.args[1].value)}*"
         if isinstance(node, Call) and node.name == "contains" and _is_ref(node.args[0]):
             control = self.resolve(node.args[0])
             return f"*{control.option_label(node.args[1].value)}* is selected"

@@ -43,6 +43,23 @@
         "label": "Components",
         "elements": [
           {
+            "name": "providersApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(subscription().id, '/providers?api-version=2021-04-01')]"
+            }
+          },
+          {
+            "name": "providersWarning",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[not(empty(filter(steps('components').providersApi.value, (p) => and(contains(parse('[\"microsoft.orbital\", \"microsoft.storage\", \"microsoft.managedidentity\", \"microsoft.cognitiveservices\", \"microsoft.machinelearningservices\", \"microsoft.app\", \"microsoft.containerregistry\", \"microsoft.fabric\", \"microsoft.web\", \"microsoft.keyvault\", \"microsoft.insights\", \"microsoft.operationalinsights\", \"microsoft.containerinstance\"]'), toLower(p.namespace)), not(equals(p.registrationState, 'Registered'))))))]",
+            "options": {
+              "style": "Warning",
+              "text": "[concat('These resource providers need to be registered in the subscription before the deployment can succeed: ', string(map(filter(steps('components').providersApi.value, (p) => and(contains(parse('[\"microsoft.orbital\", \"microsoft.storage\", \"microsoft.managedidentity\", \"microsoft.cognitiveservices\", \"microsoft.machinelearningservices\", \"microsoft.app\", \"microsoft.containerregistry\", \"microsoft.fabric\", \"microsoft.web\", \"microsoft.keyvault\", \"microsoft.insights\", \"microsoft.operationalinsights\", \"microsoft.containerinstance\"]'), toLower(p.namespace)), not(equals(p.registrationState, 'Registered')))), (p) => p.namespace)), '. Register them (az provider register --namespace <name>), or ask your platform team.')]"
+            }
+          },
+          {
             "name": "geoCatalogInfo",
             "type": "Microsoft.Common.InfoBox",
             "visible": true,
@@ -59,24 +76,12 @@
             "multiselect": true,
             "selectAll": true,
             "defaultValue": [
-              {
-                "value": "geoCatalog"
-              },
-              {
-                "value": "sampleStorage"
-              },
-              {
-                "value": "aiAgent"
-              },
-              {
-                "value": "fabricPlane"
-              },
-              {
-                "value": "oneGridApp"
-              },
-              {
-                "value": "oneGridData"
-              }
+              { "value": "geoCatalog" },
+              { "value": "sampleStorage" },
+              { "value": "aiAgent" },
+              { "value": "fabricPlane" },
+              { "value": "oneGridApp" },
+              { "value": "oneGridData" }
             ],
             "constraints": {
               "required": false,
@@ -148,6 +153,86 @@
             "visible": "[steps('components').exemptStorageFromPolicy]",
             "toolTip": "The tag value your storage policy honors as an exemption.",
             "constraints": { "required": true }
+          }
+        ]
+      },
+      {
+        "name": "naming",
+        "label": "Naming and tags",
+        "elements": [
+          {
+            "name": "namingInfo",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": true,
+            "options": {
+              "style": "Info",
+              "text": "OneGrid names (the default) are the names earlier versions used, such as pcpro-onegrid-app-<unique>; keep them to update an existing deployment in place. Cloud Adoption Framework names follow <type>-<prefix>-<environment>-<region>, such as app-og-dev-weu-a1b2, and add workload and environment tags. Choose before the first deployment: switching later deploys a second set of resources."
+            }
+          },
+          {
+            "name": "namingConvention",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Resource names",
+            "defaultValue": "OneGrid names",
+            "toolTip": "Sets namingConvention: legacy (OneGrid names) or caf (Cloud Adoption Framework names).",
+            "constraints": {
+              "allowedValues": [
+                { "label": "OneGrid names", "value": "legacy" },
+                { "label": "Cloud Adoption Framework names", "value": "caf" }
+              ],
+              "required": true
+            }
+          },
+          {
+            "name": "workloadPrefix",
+            "type": "Microsoft.Common.TextBox",
+            "label": "Workload prefix",
+            "defaultValue": "og",
+            "toolTip": "2 to 5 lowercase letters or numbers, starting with a letter. Choose one per workload and team, so that two deployments in one subscription use different names.",
+            "constraints": {
+              "required": "[equals(steps('naming').namingConvention, 'caf')]",
+              "regex": "^[a-z][a-z0-9]{1,4}$",
+              "validationMessage": "Use 2 to 5 lowercase letters or numbers, starting with a letter."
+            },
+            "visible": "[equals(steps('naming').namingConvention, 'caf')]"
+          },
+          {
+            "name": "environmentType",
+            "type": "Microsoft.Common.DropDown",
+            "label": "Environment",
+            "defaultValue": "dev",
+            "toolTip": "Used in the names and the environment tag.",
+            "constraints": {
+              "allowedValues": [
+                { "label": "dev", "value": "dev" },
+                { "label": "test", "value": "test" },
+                { "label": "prod", "value": "prod" }
+              ],
+              "required": "[equals(steps('naming').namingConvention, 'caf')]"
+            },
+            "visible": "[equals(steps('naming').namingConvention, 'caf')]"
+          },
+          {
+            "name": "tags",
+            "type": "Microsoft.Common.TagsByResource",
+            "resources": [
+              "Microsoft.Orbital/geoCatalogs",
+              "Microsoft.Storage/storageAccounts",
+              "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "Microsoft.CognitiveServices/accounts",
+              "Microsoft.MachineLearningServices/workspaces",
+              "Microsoft.MachineLearningServices/workspaces/onlineEndpoints",
+              "Microsoft.KeyVault/vaults",
+              "Microsoft.Insights/components",
+              "Microsoft.OperationalInsights/workspaces",
+              "Microsoft.App/managedEnvironments",
+              "Microsoft.App/jobs",
+              "Microsoft.ContainerRegistry/registries",
+              "Microsoft.Fabric/capacities",
+              "Microsoft.Web/serverfarms",
+              "Microsoft.Web/sites",
+              "Microsoft.Resources/deploymentScripts"
+            ]
           }
         ]
       },
@@ -267,14 +352,60 @@
             "visible": "[contains(steps('components').selected, 'aiAgent')]",
             "elements": [
               {
+                "name": "modelsApi",
+                "type": "Microsoft.Solutions.ArmApiControl",
+                "request": {
+                  "method": "GET",
+                  "path": "[concat(subscription().id, '/providers/Microsoft.CognitiveServices/locations/', location(), '/models?api-version=2024-10-01')]"
+                }
+              },
+              {
+                "name": "openAiSkuName",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Deployment type",
+                "defaultValue": "Global Standard",
+                "toolTip": "GlobalStandard processes requests in any Azure region; DataZoneStandard keeps processing in the data zone; Standard keeps it in this region.",
+                "constraints": {
+                  "allowedValues": [
+                    { "label": "Global Standard", "value": "GlobalStandard" },
+                    { "label": "Data Zone Standard", "value": "DataZoneStandard" },
+                    { "label": "Standard", "value": "Standard" }
+                  ],
+                  "required": true
+                }
+              },
+              {
+                "name": "model",
+                "type": "Microsoft.Common.DropDown",
+                "label": "Model",
+                "defaultValue": "gpt-5-mini (2025-08-07)",
+                "toolTip": "Models Microsoft Foundry offers in this region with the selected deployment type.",
+                "constraints": {
+                  "allowedValues": "[if(empty(filter(steps('aiConfig').aiAgentSection.modelsApi.value, (m) => and(equals(m.model.format, 'OpenAI'), not(empty(filter(m.model.skus, (s) => equals(s.name, steps('aiConfig').aiAgentSection.openAiSkuName))))))), parse('[{\"label\":\"gpt-5-mini (2025-08-07)\",\"value\":\"gpt-5-mini|2025-08-07\"}]'), map(filter(steps('aiConfig').aiAgentSection.modelsApi.value, (m) => and(equals(m.model.format, 'OpenAI'), not(empty(filter(m.model.skus, (s) => equals(s.name, steps('aiConfig').aiAgentSection.openAiSkuName)))))), (m) => parse(concat('{\"label\":\"', m.model.name, ' (', m.model.version, ')\",\"value\":\"', m.model.name, '|', m.model.version, '\"}'))))]",
+                  "required": true
+                }
+              },
+              {
+                "name": "openAiCapacity",
+                "type": "Microsoft.Common.TextBox",
+                "label": "Throughput (thousands of tokens per minute)",
+                "defaultValue": "10",
+                "toolTip": "The deployment's rate limit. It must fit your Microsoft Foundry quota in the region.",
+                "constraints": {
+                  "required": true,
+                  "regex": "^[1-9][0-9]{0,3}$",
+                  "validationMessage": "Enter a whole number from 1 to 9999."
+                }
+              },
+              {
                 "name": "openAiDeploymentName",
                 "type": "Microsoft.Common.TextBox",
                 "label": "Model deployment name",
-                "defaultValue": "gpt-5-mini",
-                "toolTip": "Name of the Microsoft Foundry model deployment.",
+                "defaultValue": "",
+                "toolTip": "Name of the Microsoft Foundry model deployment. Leave blank to use the model's name; the web app uses it as its default model.",
                 "constraints": {
-                  "required": true,
-                  "regex": "^[a-zA-Z0-9._-]{2,64}$",
+                  "required": false,
+                  "regex": "^$|^[a-zA-Z0-9._-]{2,64}$",
                   "validationMessage": "Use 2-64 characters: letters, numbers, dot, dash or underscore."
                 }
               }
@@ -315,14 +446,29 @@
                 "toolTip": "Deploy the Aurora model onto the GPU endpoint using the official published asset (azureml://registries/azureml/models/Aurora/versions/4). Requires DEDICATED Standard_NC24ads_A100_v4 quota (not 0) in the region and accepted Azure Marketplace terms for Aurora. The studio's shared-quota / 168-hour temporary-endpoint path does NOT apply to template deployments, so with 0 dedicated quota this will fail with a capacity error - leave it unchecked and deploy the model from the studio instead. Leave unchecked to provision the workspace + endpoint only, or paste a specific asset ID below."
               },
               {
+                "name": "amlUsagesApi",
+                "type": "Microsoft.Solutions.ArmApiControl",
+                "request": {
+                  "method": "GET",
+                  "path": "[concat(subscription().id, '/providers/Microsoft.MachineLearningServices/locations/', location(), '/usages?api-version=2024-04-01')]"
+                }
+              },
+              {
+                "name": "a100QuotaWarning",
+                "type": "Microsoft.Common.InfoBox",
+                "visible": "[and(steps('aiConfig').auroraSection.createAuroraModelDeployment, less(sub(coalesce(first(filter(steps('aiConfig').auroraSection.amlUsagesApi.value, (u) => equals(u.name.value, 'standardNCADSA100v4Family'))).limit, 0), coalesce(first(filter(steps('aiConfig').auroraSection.amlUsagesApi.value, (u) => equals(u.name.value, 'standardNCADSA100v4Family'))).currentValue, 0)), 29))]",
+                "options": {
+                  "style": "Error",
+                  "text": "[concat('The Aurora model deployment needs 29 free dedicated cores in the Standard NCADSA100v4 family (24 plus the 20% managed-endpoint reserve), and this subscription has ', string(sub(coalesce(first(filter(steps('aiConfig').auroraSection.amlUsagesApi.value, (u) => equals(u.name.value, 'standardNCADSA100v4Family'))).limit, 0), coalesce(first(filter(steps('aiConfig').auroraSection.amlUsagesApi.value, (u) => equals(u.name.value, 'standardNCADSA100v4Family'))).currentValue, 0))), ' in this region. The deployment would fail: request quota first, or clear this box to deploy only the workspace and endpoint.')]"
+                }
+              },
+              {
                 "name": "auroraModelAssetId",
                 "type": "Microsoft.Common.TextBox",
                 "label": "Aurora model asset ID (optional)",
                 "defaultValue": "",
                 "toolTip": "Registry model asset. The official storm-impact app uses azureml://registries/azureml/models/Aurora/versions/4. Leave blank to provision the workspace + endpoint only and deploy the model from the portal.",
-                "constraints": {
-                  "required": false
-                },
+                "constraints": { "required": false },
                 "visible": "[not(steps('aiConfig').auroraSection.createAuroraModelDeployment)]"
               }
             ]
@@ -455,17 +601,62 @@
             "visible": "[and(contains(steps('components').selected, 'fabricPlane'), steps('fabricConfig').createFabricCapacity)]"
           },
           {
+            "name": "capacityMode",
+            "type": "Microsoft.Common.OptionsGroup",
+            "label": "Existing Fabric capacity",
+            "defaultValue": "Select one",
+            "toolTip": "Select a capacity in a subscription you can see, or enter the ID of a capacity elsewhere (a Trial or P-SKU capacity, for example).",
+            "constraints": {
+              "allowedValues": [
+                { "label": "Select one", "value": "select" },
+                { "label": "Enter its ID", "value": "manual" }
+              ],
+              "required": true
+            },
+            "visible": "[and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity))]"
+          },
+          {
+            "name": "capacityPicker",
+            "type": "Microsoft.Solutions.ResourceSelector",
+            "label": "Fabric capacity",
+            "resourceType": "Microsoft.Fabric/capacities",
+            "options": {
+              "filter": { "subscription": "all", "location": "all" }
+            },
+            "constraints": {
+              "required": "[and(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity)), equals(steps('fabricConfig').capacityMode, 'select'))]"
+            },
+            "visible": "[and(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity)), equals(steps('fabricConfig').capacityMode, 'select'))]"
+          },
+          {
+            "name": "capacityStateApi",
+            "type": "Microsoft.Solutions.ArmApiControl",
+            "request": {
+              "method": "GET",
+              "path": "[concat(steps('fabricConfig').capacityPicker.id, '?api-version=2023-11-01')]"
+            }
+          },
+          {
+            "name": "capacityPausedWarning",
+            "type": "Microsoft.Common.InfoBox",
+            "visible": "[and(and(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity)), equals(steps('fabricConfig').capacityMode, 'select')), not(empty(steps('fabricConfig').capacityPicker.id)), not(equals(coalesce(steps('fabricConfig').capacityStateApi.properties.state, 'Active'), 'Active')))]",
+            "options": {
+              "style": "Warning",
+              "text": "[concat('This capacity is ', steps('fabricConfig').capacityStateApi.properties.state, '. Resume it before you deploy, or the Fabric plane fails to provision.')]"
+            }
+          },
+          {
             "name": "fabricCapacityId",
             "type": "Microsoft.Common.TextBox",
-            "label": "Existing Fabric capacity (resource ID or GUID)",
+            "label": "Fabric capacity (resource ID or GUID)",
             "defaultValue": "",
             "toolTip": "An existing Microsoft Fabric capacity (F-SKU or Trial). Paste the capacity resource ID (/subscriptions/.../providers/Microsoft.Fabric/capacities/<name>) or its GUID. Required when the Fabric plane is selected and you are not creating a new capacity.",
             "constraints": {
-              "required": "[and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity))]",
+              "required": "[and(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity)), equals(steps('fabricConfig').capacityMode, 'manual'))]",
               "regex": "^$|^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|/subscriptions/.+/providers/Microsoft\\.Fabric/capacities/.+)$",
               "validationMessage": "Enter a Fabric capacity GUID or its full resource ID."
             },
-            "visible": "[and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity))]"
+            "visible": "[and(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity)), equals(steps('fabricConfig').capacityMode, 'manual'))]"
           },
           {
             "name": "fabricWorkspaceName",
@@ -607,9 +798,14 @@
           {
             "name": "refreshServicePrincipalSecret",
             "type": "Microsoft.Common.PasswordBox",
-            "label": { "password": "Refresh service principal client secret", "confirmPassword": "Confirm client secret" },
+            "label": {
+              "password": "Refresh service principal client secret",
+              "confirmPassword": "Confirm client secret"
+            },
             "visible": "[and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').grantProvisionerGraphPermission), not(empty(steps('fabricConfig').refreshServicePrincipalClientId)))]",
-            "constraints": { "required": "[not(empty(steps('fabricConfig').refreshServicePrincipalClientId))]" },
+            "constraints": {
+              "required": "[not(empty(steps('fabricConfig').refreshServicePrincipalClientId))]"
+            },
             "options": { "hideConfirmation": true }
           }
         ]
@@ -630,7 +826,11 @@
       "deploySampleStorage": "[contains(steps('components').selected, 'sampleStorage')]",
       "deployAiAgent": "[contains(steps('components').selected, 'aiAgent')]",
       "deployAuroraModel": "[contains(steps('components').selected, 'auroraModel')]",
-      "openAiDeploymentName": "[if(contains(steps('components').selected, 'aiAgent'), steps('aiConfig').aiAgentSection.openAiDeploymentName, 'gpt-5-mini')]",
+      "openAiDeploymentName": "[if(contains(steps('components').selected, 'aiAgent'), if(empty(steps('aiConfig').aiAgentSection.openAiDeploymentName), first(split(steps('aiConfig').aiAgentSection.model, '|')), steps('aiConfig').aiAgentSection.openAiDeploymentName), 'gpt-5-mini')]",
+      "openAiModelName": "[if(contains(steps('components').selected, 'aiAgent'), first(split(steps('aiConfig').aiAgentSection.model, '|')), 'gpt-5-mini')]",
+      "openAiModelVersion": "[if(contains(steps('components').selected, 'aiAgent'), last(split(steps('aiConfig').aiAgentSection.model, '|')), '2025-08-07')]",
+      "openAiSkuName": "[if(contains(steps('components').selected, 'aiAgent'), steps('aiConfig').aiAgentSection.openAiSkuName, 'GlobalStandard')]",
+      "openAiCapacity": "[if(contains(steps('components').selected, 'aiAgent'), int(steps('aiConfig').aiAgentSection.openAiCapacity), 10)]",
       "auroraInstanceType": "[if(contains(steps('components').selected, 'auroraModel'), steps('aiConfig').auroraSection.auroraInstanceType, 'Standard_NC24ads_A100_v4')]",
       "createAuroraModelDeployment": "[and(contains(steps('components').selected, 'auroraModel'), steps('aiConfig').auroraSection.createAuroraModelDeployment)]",
       "auroraModelAssetId": "[if(and(contains(steps('components').selected, 'auroraModel'), not(steps('aiConfig').auroraSection.createAuroraModelDeployment)), steps('aiConfig').auroraSection.auroraModelAssetId, '')]",
@@ -641,7 +841,7 @@
       "createFabricCapacity": "[and(contains(steps('components').selected, 'fabricPlane'), steps('fabricConfig').createFabricCapacity)]",
       "fabricCapacitySku": "[if(and(contains(steps('components').selected, 'fabricPlane'), steps('fabricConfig').createFabricCapacity), steps('fabricConfig').fabricCapacitySku, 'F2')]",
       "fabricCapacityAdmin": "[if(and(contains(steps('components').selected, 'fabricPlane'), steps('fabricConfig').createFabricCapacity), steps('fabricConfig').fabricCapacityAdmin, '')]",
-      "fabricCapacityId": "[if(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity)), steps('fabricConfig').fabricCapacityId, '')]",
+      "fabricCapacityId": "[if(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricCapacity)), if(equals(steps('fabricConfig').capacityMode, 'select'), steps('fabricConfig').capacityPicker.id, steps('fabricConfig').fabricCapacityId), '')]",
       "fabricWorkspaceName": "[if(contains(steps('components').selected, 'fabricPlane'), steps('fabricConfig').fabricWorkspaceName, 'OneGrid')]",
       "createFabricConnection": "[and(contains(steps('components').selected, 'fabricPlane'), steps('fabricConfig').createFabricConnection)]",
       "fabricConnectionId": "[if(and(contains(steps('components').selected, 'fabricPlane'), not(steps('fabricConfig').createFabricConnection)), steps('fabricConfig').fabricConnectionId, '')]",
@@ -650,7 +850,11 @@
       "oneGridModules": "[if(empty(steps('modules').selected), parse('[]'), steps('modules').selected)]",
       "enableEntraSignIn": "[contains(steps('components').selected, 'oneGridApp')]",
       "entraSignInClientId": "[if(and(contains(steps('components').selected, 'oneGridApp'), not(steps('fabricConfig').createSignInApp)), steps('fabricConfig').entraSignInClientId, '')]",
-      "deployOneGridData": "[contains(steps('components').selected, 'oneGridData')]"
+      "deployOneGridData": "[contains(steps('components').selected, 'oneGridData')]",
+      "namingConvention": "[steps('naming').namingConvention]",
+      "workloadPrefix": "[if(equals(steps('naming').namingConvention, 'caf'), steps('naming').workloadPrefix, 'og')]",
+      "environmentType": "[if(equals(steps('naming').namingConvention, 'caf'), steps('naming').environmentType, 'dev')]",
+      "tagsByResource": "[steps('naming').tags]"
     }
   }
 }

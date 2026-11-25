@@ -56,6 +56,13 @@ class ExpressionParserTests(unittest.TestCase):
         self.assertEqual(ui.infer_type(ui.parse_expression("[location()]"), f), "string")
         self.assertEqual(ui.infer_type(ui.parse_expression("[not(true)]"), f), "bool")
 
+    def test_lambdas_bind_their_parameters(self):
+        ast = ui.parse_expression("[map(filter(steps('a').api.value, (m) => equals(m.kind, 'x')), (m, i) => concat(m.name, i))]")
+        self.assertEqual(ast.name, "map")
+        self.assertEqual(ast.args[1].name, "__lambda__")
+        with self.assertRaises(ui.ExpressionError):
+            ui.parse_expression("[filter(steps('a').api.value, (m) => equals(n.kind, 'x'))]")
+
     def test_malformed_expression_raises(self):
         with self.assertRaises(ui.ExpressionError):
             ui.parse_expression("[steps('a'.x]")
@@ -132,6 +139,52 @@ class UiDefinitionCheckTests(unittest.TestCase):
         f = json.loads((deploy / "createUiDefinition.json").read_text(encoding="utf-8-sig"))
         report = ui.check(f, t)
         self.assertEqual([x.message for x in report.findings if x.level == "ERROR"], [])
+
+
+class FormFeatureTests(unittest.TestCase):
+    """The repository form keeps its live lookups, their fallbacks, and the outputs they feed."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.form = json.loads((HERE.parent / "createUiDefinition.json").read_text(encoding="utf-8"))["parameters"]
+        cls.elements = {}
+
+        def walk(elements):
+            for e in elements:
+                cls.elements[e["name"]] = e
+                walk(e.get("elements", []))
+        for step in cls.form["steps"]:
+            walk(step["elements"])
+
+    def test_live_lookups_exist(self):
+        for name, path_part in (("providersApi", "/providers?"), ("modelsApi", "/models?"),
+                                ("amlUsagesApi", "Microsoft.MachineLearningServices/locations/"),
+                                ("capacityStateApi", "capacityPicker.id")):
+            with self.subTest(element=name):
+                element = self.elements[name]
+                self.assertEqual(element["type"], "Microsoft.Solutions.ArmApiControl")
+                self.assertIn(path_part, element["request"]["path"])
+
+    def test_model_list_falls_back_to_the_default_model(self):
+        allowed = self.elements["model"]["constraints"]["allowedValues"]
+        self.assertTrue(allowed.startswith("[if(empty("), allowed[:80])
+        self.assertIn("gpt-5-mini|2025-08-07", allowed)
+
+    def test_a100_quota_rule_matches_the_prerequisite_check(self):
+        warning = self.elements["a100QuotaWarning"]
+        self.assertIn("standardNCADSA100v4Family", warning["visible"])
+        self.assertIn("29)", warning["visible"])  # ceil(1.2 x 24 vCPUs)
+
+    def test_new_outputs_reach_the_template(self):
+        for name in ("openAiModelName", "openAiModelVersion", "openAiSkuName", "openAiCapacity",
+                     "namingConvention", "workloadPrefix", "environmentType", "tagsByResource"):
+            self.assertIn(name, self.form["outputs"])
+        self.assertIn("capacityPicker.id", self.form["outputs"]["fabricCapacityId"])
+
+    def test_lookups_are_not_treated_as_inputs(self):
+        names = {label.split(".")[-1] for label, _ in ui.Form({"parameters": self.form}).input_elements()}
+        self.assertNotIn("modelsApi", names)
+        self.assertIn("capacityPicker", names)
 
 
 class CompareArmTests(unittest.TestCase):

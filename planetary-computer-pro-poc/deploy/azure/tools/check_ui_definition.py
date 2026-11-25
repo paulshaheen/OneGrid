@@ -108,10 +108,18 @@ class Call:
     path: list  # property accessors applied to the call result, e.g. ['aiAgentSection', 'x']
 
 
+_LAMBDA = re.compile(r"\(\s*([A-Za-z_]\w*(?:\s*,\s*[A-Za-z_]\w*)*)\s*\)\s*=>")
+
+
+# Elements that show information or fetch data rather than collect input.
+NON_INPUT_TYPES = ("Microsoft.Common.InfoBox", "Microsoft.Common.TextBlock", "Microsoft.Solutions.ArmApiControl")
+
+
 class _Parser:
     def __init__(self, text: str):
         self.s = text
         self.i = 0
+        self.bound: list[str] = []   # lambda parameters in scope, for (x) => ... in filter() and map()
 
     def ws(self):
         while self.i < len(self.s) and self.s[self.i].isspace():
@@ -176,6 +184,18 @@ class _Parser:
             text = m.group(0)
             return Lit(float(text) if "." in text else int(text))
         if ch == "(":
+            lam = _LAMBDA.match(self.s, self.i)
+            if lam:
+                # A lambda, as in filter(list, (item) => condition): parse the body with the
+                # parameters bound, so references to them aren't unknown identifiers.
+                names = [n.strip() for n in lam.group(1).split(",")]
+                self.i = lam.end()
+                self.bound.extend(names)
+                try:
+                    body = self.expr()
+                finally:
+                    del self.bound[-len(names):]
+                return Call("__lambda__", [body], [])
             self.i += 1
             node = self.expr()
             self.take(")")
@@ -198,6 +218,8 @@ class _Parser:
             return Lit(lowered == "true")
         if lowered == "null":
             return Lit(None)
+        if name in self.bound:
+            return Call("__lambda_var__", [Lit(name)], [])
         raise ExpressionError(f"unknown identifier {name!r} in {self.s!r}")
 
     def string(self):
@@ -299,8 +321,7 @@ class Form:
                 if kind == "Microsoft.Common.Section":
                     yield from walk(label, element.get("elements", []))
                 elif kind in INPUT_TYPES or kind == "Microsoft.Common.DropDown" or (
-                        kind.startswith("Microsoft.") and kind not in (
-                            "Microsoft.Common.InfoBox", "Microsoft.Common.TextBlock")):
+                        kind.startswith("Microsoft.") and kind not in NON_INPUT_TYPES):
                     yield label, element
         params = self.ui.get("parameters", {})
         yield from walk("basics()", params.get("basics", []))
