@@ -18,6 +18,7 @@ sys.path.insert(0, str(HERE))
 import check_dependencies as deps  # noqa: E402
 import build_subscription_entry as sub_entry  # noqa: E402
 import check_modules  # noqa: E402
+import prepare_release  # noqa: E402
 import snapshots  # noqa: E402
 
 TEMPLATE = json.loads((HERE.parent / "azuredeploy.json").read_text(encoding="utf-8"))
@@ -392,6 +393,45 @@ class BrownfieldTests(unittest.TestCase):
         value = TEMPLATE["outputs"]["appProvisionSettings"]["value"]
         self.assertIn("REFRESH_SP_SECRET", json.dumps(value))
         self.assertIn("filter(", json.dumps(value))
+
+
+class ReleaseTests(unittest.TestCase):
+    SAMPLE = "\n".join([
+        "param oneGridRepoUrl string = 'https://github.com/a/b.git'",
+        "param oneGridRef string = 'main'",
+        "var releaseVersion = 'dev'",
+        "url 'https://github.com/a/b/releases/download/app-latest/onegrid-app.zip'",
+        "data 'https://github.com/a/b/releases/latest/download/onegrid-data.zip'",
+        "button https%3A%2F%2Fraw.githubusercontent.com%2Fa%2Fb%2Fmain%2Fx.json",
+        "cli https://raw.githubusercontent.com/a/b/main/x.json",
+    ])
+
+    def test_links_and_defaults_are_pinned_to_the_tag(self):
+        text = self.SAMPLE
+        for old, new in prepare_release.replacements("1.2.0", "a/b", "c/d"):
+            text = text.replace(old, new)
+        text = prepare_release.pin_defaults(text, "1.2.0")
+        self.assertNotIn("a/b", text)
+        self.assertNotIn("/main/", text)
+        self.assertNotIn("%2Fmain%2F", text)
+        self.assertIn("param oneGridRef string = 'v1.2.0'", text)
+        self.assertIn("var releaseVersion = '1.2.0'", text)
+        self.assertIn("c/d/releases/download/v1.2.0/onegrid-app.zip", text)
+        self.assertIn("c/d/releases/download/v1.2.0/onegrid-data.zip", text)
+        self.assertIn("raw.githubusercontent.com%2Fc%2Fd%2Fv1.2.0%2Fx.json", text)
+
+    def test_json_parameter_file_ref_is_pinned(self):
+        text = '{ "oneGridRef": { "value": "main" } }'
+        self.assertIn('"value": "v2.0.0"', prepare_release.pin_defaults(text, "2.0.0"))
+
+    def test_release_notes_carry_a_pinned_button(self):
+        notes = prepare_release.release_notes("1.2.0", "c/d")
+        self.assertIn("raw.githubusercontent.com%2Fc%2Fd%2Fv1.2.0%2Fplanetary-computer-pro-poc", notes)
+        self.assertIn("createUIDefinitionUri", notes)
+
+    def test_repository_main_tracks_main(self):
+        self.assertEqual(TEMPLATE["variables"]["releaseVersion"], "dev")
+        self.assertEqual(TEMPLATE["parameters"]["oneGridRef"]["defaultValue"], "main")
 
 
 class SnapshotScenarioTests(unittest.TestCase):

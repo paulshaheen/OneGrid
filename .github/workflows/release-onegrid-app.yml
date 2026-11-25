@@ -1,12 +1,12 @@
 name: Release OneGrid App
 
-# Builds a fully self-contained, prebuilt deployment package for the OneGrid web app
-# and publishes it as a stable Release asset. The ARM/Bicep template points
-# WEBSITE_RUN_FROM_PACKAGE at this asset, so App Service mounts it read-only with
-# NO server-side build — eliminating the empty-wwwroot / Oryx-build class of failures.
+# Builds the prebuilt, self-contained OneGrid web app package from main and publishes it to the
+# rolling app-latest release, for development deployments that track main:
+#   https://github.com/<owner>/<repo>/releases/download/app-latest/onegrid-app.zip
 #
-# Stable download URL (public repo):
-#   https://github.com/paulshaheen/OneGrid/releases/download/app-latest/onegrid-app.zip
+# Versioned releases (release-onegrid.yml) publish their own package with pinned templates; use
+# those for production. Once a versioned release exists, app-latest stops being marked as the
+# repository's latest release, so releases/latest/download/... resolves to the newest version.
 
 on:
   push:
@@ -14,10 +14,10 @@ on:
     paths:
       - 'OGE-OneGrid/**'
       - '.github/workflows/release-onegrid-app.yml'
+      - '.github/actions/build-onegrid-app/**'
   workflow_dispatch: {}
 
-permissions:
-  contents: write
+permissions: {}
 
 concurrency:
   group: release-onegrid-app
@@ -25,100 +25,37 @@ concurrency:
 
 jobs:
   build-and-release:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           lfs: true
+          persist-credentials: false
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - name: Build the package
+        id: build
+        uses: ./.github/actions/build-onegrid-app
         with:
-          node-version: '22'
+          version: 0.0.0-dev
 
-      - name: Install report-app runtime deps
-        working-directory: OGE-OneGrid/report-app
-        run: npm install --omit=dev --no-audit --no-fund
-
-      - name: Build webapp (SSR) with /webapp base path
-        working-directory: OGE-OneGrid/webapp
+      - name: Publish to the app-latest release
         env:
-          APP_BASE_PATH: /webapp
-        run: |
-          npm install --include=dev --no-audit --no-fund
-          npm run build
-          # Drop dev deps so only the SSR runtime deps ship in the package.
-          npm prune --omit=dev
-
-      - name: Stage package
+          GH_TOKEN: ${{ github.token }}
+          ZIP: ${{ steps.build.outputs.zip }}
         run: |
           set -euo pipefail
-          SRC=OGE-OneGrid
-          STAGE="$RUNNER_TEMP/onegrid-app"
-          rm -rf "$STAGE"
-          mkdir -p "$STAGE"
-
-          # report-app: server + its runtime node_modules (ws)
-          cp -R "$SRC/report-app" "$STAGE/report-app"
-          rm -rf "$STAGE/report-app/node_modules/.cache"
-          # Never ship a resolved Fabric target: production is wired per tenant via
-          # app settings / last-deploy-state.json. Strip any stray dev target file so
-          # no backend IDs can leak into the package.
-          rm -f "$STAGE/report-app/server/target.json" "$STAGE/report-app/server/target.local.json"
-
-          # webapp: prebuilt SSR output + server.mjs + pruned runtime node_modules
-          cp -R "$SRC/webapp" "$STAGE/webapp"
-          # Trim only clearly-safe artifacts (keep src/ + public/ to avoid breaking SSR/static
-          # asset resolution). Correctness over leanness.
-          rm -rf "$STAGE/webapp/dist-sample" "$STAGE/webapp/.vite" \
-                 "$STAGE/webapp/node_modules/.cache"
-
-          # chatagent bolt-on (source only; started on demand)
-          if [ -d "$SRC/chatagent" ]; then
-            cp -R "$SRC/chatagent" "$STAGE/chatagent"
-            rm -rf "$STAGE/chatagent/node_modules/.cache"
+          notes="Prebuilt OneGrid web app package from main, for development deployments. Commit: ${GITHUB_SHA}. Use a versioned release for production."
+          # Mark app-latest as latest only until the first versioned release exists.
+          versioned="$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName --jq '[.[] | select(.tagName | test("^v[0-9]"))] | length')"
+          latest=true
+          if [ "$versioned" -gt 0 ]; then latest=false; fi
+          if gh release view app-latest --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release upload app-latest "$ZIP" --repo "$GITHUB_REPOSITORY" --clobber
+            gh release edit app-latest --repo "$GITHUB_REPOSITORY" --title "OneGrid App (latest build)" --notes "$notes" --latest="$latest"
+          else
+            gh release create app-latest "$ZIP" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "OneGrid App (latest build)" --notes "$notes" --latest="$latest"
           fi
-
-          # governance manifest(s), if present at the OGE root
-          for f in "$SRC"/governance-manifest*.json; do
-            [ -e "$f" ] && cp "$f" "$STAGE/" || true
-          done
-
-          # Root package.json: the App Service entry point.
-          cat > "$STAGE/package.json" <<'JSON'
-          {
-            "name": "onegrid-app",
-            "private": true,
-            "version": "0.0.0",
-            "type": "module",
-            "scripts": {
-              "start": "node report-app/server/index.js"
-            }
-          }
-          JSON
-
-          echo "Staged package contents:"
-          ls -la "$STAGE"
-
-      - name: Zip package (contents at archive root)
-        run: |
-          set -euo pipefail
-          STAGE="$RUNNER_TEMP/onegrid-app"
-          OUT="$RUNNER_TEMP/onegrid-app.zip"
-          rm -f "$OUT"
-          ( cd "$STAGE" && zip -qr "$OUT" . )
-          echo "ARTIFACT_ZIP=$OUT" >> "$GITHUB_ENV"
-          ls -la "$OUT"
-
-      - name: Publish stable release asset
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: app-latest
-          name: OneGrid App (latest build)
-          body: |
-            Prebuilt, self-contained OneGrid web app package.
-            Consumed by the ARM template via WEBSITE_RUN_FROM_PACKAGE.
-            Commit: ${{ github.sha }}
-          files: ${{ env.ARTIFACT_ZIP }}
-          make_latest: true

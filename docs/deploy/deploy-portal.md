@@ -39,6 +39,10 @@ Select the button, and sign in to the Azure portal:
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpaulshaheen%2FOneGrid%2Fmain%2Fplanetary-computer-pro-poc%2Fdeploy%2Fazure%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpaulshaheen%2FOneGrid%2Fmain%2Fplanetary-computer-pro-poc%2Fdeploy%2Fazure%2FcreateUiDefinition.json)
 
 The button deploys the template and form from the repository's `main` branch.
+For a repeatable deployment, use the Deploy to Azure button in a
+[release](https://github.com/paulshaheen/OneGrid/releases)'s notes instead: everything at a
+release tag, including the code the deployment fetches, is pinned to that release
+([RELEASING.md](../../RELEASING.md)).
 
 ## Basics
 

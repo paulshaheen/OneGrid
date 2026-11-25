@@ -29,7 +29,7 @@ now fixed in the code, and what an earlier deployment needs, see
 | [The live-ingestion Eventstream isn't created](#the-live-ingestion-eventstream-isnt-created) | Provisioning | Open |
 | [The Aurora Key Vault name changes on every deployment](#the-aurora-key-vault-name-changes-on-every-deployment) | Template | By design (`legacy` naming) |
 | [GeoCatalog and the sample storage account share a name](#geocatalog-and-the-sample-storage-account-share-a-name) | Template | By design (`legacy` naming) |
-| [Mutable source defaults](#mutable-source-defaults) | Template | Open |
+| [Mutable source defaults](#mutable-source-defaults) | Template | By design on `main`; pinned in releases |
 | [Manual app setting changes don't survive a redeployment](#manual-app-setting-changes-dont-survive-a-redeployment) | Template | By design |
 | [Deleting the resource group leaves Fabric and directory objects](#deleting-the-resource-group-leaves-fabric-and-directory-objects) | Lifecycle | By design |
 | [The region list applies without GeoCatalog](#the-region-list-applies-without-geocatalog) | Template | Open |
@@ -104,12 +104,14 @@ parameters can install different code:
   there.
 - `oneGridDataBundleUrl` points at the latest release's `onegrid-data.zip`.
 
-- **Workaround:** For production, pin `oneGridRef` to a release tag or a full commit SHA, and
-  point `oneGridAppPackageUrl` and `oneGridDataBundleUrl` at versioned assets that you retain.
+- **Workaround:** For production, deploy from a [versioned release](../../RELEASING.md): every
+  file at a release tag pins these defaults to that release. Otherwise, pin `oneGridRef` to a
+  release tag or a full commit SHA, and point `oneGridAppPackageUrl` and
+  `oneGridDataBundleUrl` at versioned assets that you retain.
   Record them with the environment; the `releaseVersion` output and `Test-OneGridDeployment.ps1`
   evidence record what a deployment used. The [release and rollback procedure](../operations-runbook.md#change-release-and-rollback)
   explains why a published release doesn't establish what a tenant runs.
-- **Status:** Open.
+- **Status:** By design on `main`, which tracks `main`; pinned in versioned releases.
 - **Source:** [`main.bicep`](../../planetary-computer-pro-poc/deploy/azure/main.bicep)
   (`oneGridAppPackageUrl`, `oneGridRef`, `oneGridDataBundleUrl`);
   [`onegrid-solution-provision.ps1`](../../planetary-computer-pro-poc/deploy/azure/scripts/onegrid-solution-provision.ps1).

@@ -1,0 +1,159 @@
+name: Release OneGrid
+
+# Cuts a versioned, reproducible OneGrid release. Run it manually with a version.
+#
+#   1. Creates a release commit from main with tools/prepare_release.py: the template defaults,
+#      the full scenario, the Deploy buttons, the CLI commands and the wizard all point at the
+#      release tag. The commit isn't merged back, so main keeps tracking main.
+#   2. Regenerates what derives from main.bicep and runs the template and docs checks on it.
+#   3. Builds the app package from that commit with the version stamped in.
+#   4. Tags the commit, creates a draft release with every asset, and publishes it as the
+#      latest release.
+#
+# RELEASING.md describes the process, the repository settings it expects (a v* tag ruleset
+# and, ideally, immutable releases), and how to rehearse it in a fork.
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the v, for example 1.2.0'
+        type: string
+        required: true
+
+permissions: {}
+
+concurrency:
+  group: release-onegrid
+  cancel-in-progress: false
+
+env:
+  DEPLOY_DIR: planetary-computer-pro-poc/deploy/azure
+  PYTHON_VERSION: '3.12'
+
+jobs:
+  release:
+    name: Release v${{ inputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    steps:
+      - name: Validate the version
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error title=version::'$VERSION' isn't a semantic version such as 1.2.0."
+            exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+
+      - name: Checkout main
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          lfs: true
+          fetch-depth: 0
+
+      - name: Check the tag is new
+        run: |
+          set -euo pipefail
+          if git rev-parse -q --verify "refs/tags/$TAG" > /dev/null || git ls-remote --exit-code --tags origin "refs/tags/$TAG" > /dev/null; then
+            echo "::error title=tag::$TAG already exists. Releases are immutable; choose a new version."
+            exit 1
+          fi
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+
+      - name: Install Bicep (version that built azuredeploy.json)
+        run: |
+          set -euo pipefail
+          version="$(python "$DEPLOY_DIR/tools/compare_arm.py" --committed "$DEPLOY_DIR/azuredeploy.json" --print-version)"
+          short="$(echo "$version" | cut -d. -f1-3)"
+          az config set bicep.use_binary_from_path=false bicep.check_version=false --only-show-errors
+          az bicep install --version "v${short}" --only-show-errors
+          az bicep version
+
+      - name: Pin the release commit to the tag
+        run: python "$DEPLOY_DIR/tools/prepare_release.py" "$VERSION" --repo "$GITHUB_REPOSITORY" --notes "$RUNNER_TEMP/release-notes.md"
+
+      - name: Regenerate what derives from main.bicep
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          python "$DEPLOY_DIR/tools/build_subscription_entry.py"
+          az bicep build --file "$DEPLOY_DIR/main.bicep" --outfile "$DEPLOY_DIR/azuredeploy.json"
+          az bicep build --file "$DEPLOY_DIR/main.subscription.bicep" --outfile "$DEPLOY_DIR/azuredeploy.subscription.json"
+          for entry in "$DEPLOY_DIR"/brownfield/*/main.bicep; do
+            az bicep build --file "$entry" --outfile "$(dirname "$entry")/azuredeploy.json"
+          done
+          python docs/deploy/build_reference.py
+          python "$DEPLOY_DIR/tools/snapshots.py" --update --bicep "$HOME/.azure/bin/bicep"
+
+      - name: Check the release commit
+        run: |
+          set -euo pipefail
+          python "$DEPLOY_DIR/tools/build_subscription_entry.py" --check
+          python "$DEPLOY_DIR/tools/check_dependencies.py"
+          python "$DEPLOY_DIR/tools/check_modules.py" --entry "$DEPLOY_DIR/main.bicep" --entry "$DEPLOY_DIR/main.subscription.bicep"
+          python "$DEPLOY_DIR/tools/check_ui_definition.py"
+          python -m unittest discover -s "$DEPLOY_DIR/tools" -p "test_*.py"
+          python docs/deploy/build_reference.py --check
+          python -m unittest discover -s docs/deploy -p "test_*.py"
+          grep -q "var releaseVersion = '$VERSION'" "$DEPLOY_DIR/main.bicep"
+
+      - name: Commit and tag
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --detach
+          git add -A
+          git commit -q -m "release: $TAG" -m "Pins templates, parameter files, Deploy buttons and docs to $TAG (tools/prepare_release.py)."
+          git tag -a "$TAG" -m "OneGrid $TAG"
+          echo "RELEASE_SHA=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+
+      - name: Build the app package
+        id: app
+        uses: ./.github/actions/build-onegrid-app
+        with:
+          version: ${{ inputs.version }}
+
+      - name: Collect the release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="$RUNNER_TEMP/assets"
+          mkdir -p "$out"
+          cp "${{ steps.app.outputs.zip }}" "$out/onegrid-app.zip"
+          cp "$DEPLOY_DIR/azuredeploy.json" "$DEPLOY_DIR/azuredeploy.subscription.json" "$DEPLOY_DIR/createUiDefinition.json" "$out/"
+          cp planetary-computer-pro-poc/infra/OneGrid-Wizard.cmd "$out/"
+          # The data bundle and the wizard zip are built outside CI (infra/tools/package-data.ps1,
+          # package-wizard.ps1); carry the current ones from app-latest into the release.
+          gh release download app-latest --repo "$GITHUB_REPOSITORY" --dir "$out" --pattern onegrid-data.zip --pattern OneGrid-Wizard.zip
+          for required in onegrid-app.zip onegrid-data.zip OneGrid-Wizard.zip; do
+            [ -s "$out/$required" ] || { echo "::error title=assets::$required is missing"; exit 1; }
+          done
+          ls -la "$out"
+
+      - name: Push the tag and publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          git push origin "refs/tags/$TAG"
+          gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --draft --verify-tag \
+            --title "OneGrid $TAG" --notes-file "$RUNNER_TEMP/release-notes.md" "$RUNNER_TEMP"/assets/*
+          gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --draft=false --latest
+          {
+            echo "### Released OneGrid $TAG"
+            echo
+            echo "Commit \`$RELEASE_SHA\`. Release: https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          } >> "$GITHUB_STEP_SUMMARY"

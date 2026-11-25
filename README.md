@@ -216,6 +216,11 @@ providers, and every requirement as checklists, and
 
 [![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fpaulshaheen%2FOneGrid%2Fmain%2Fplanetary-computer-pro-poc%2Fdeploy%2Fazure%2Fazuredeploy.json/createUIDefinitionUri/https%3A%2F%2Fraw.githubusercontent.com%2Fpaulshaheen%2FOneGrid%2Fmain%2Fplanetary-computer-pro-poc%2Fdeploy%2Fazure%2FcreateUiDefinition.json)
 
+The button above deploys from `main`. For a repeatable or production deployment, use the
+button in a [release](https://github.com/paulshaheen/OneGrid/releases): every file at a
+release tag, including the code the deployment fetches, points at that release. See
+[RELEASING.md](RELEASING.md).
+
 1. Select the subscription, resource group, and region. Establish Azure role-assignment
    rights, Fabric tenant/capacity permissions, and Entra registration/refresh identities.
 2. Select the Fabric plane, app, sample storage, AI model, and required modules. Create a

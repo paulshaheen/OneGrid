@@ -1,0 +1,104 @@
+name: Build the OneGrid web app package
+description: >-
+  Builds the prebuilt, self-contained OneGrid web app package (onegrid-app.zip) that the
+  template mounts with WEBSITE_RUN_FROM_PACKAGE: report-app with its runtime dependencies, the
+  server-side-rendered webapp, the chat agent source and the governance manifests. Used by the
+  app-latest workflow and the versioned release workflow. The caller checks out the repository
+  (with LFS).
+
+inputs:
+  version:
+    description: Version written to the package's package.json.
+    required: false
+    default: '0.0.0'
+
+outputs:
+  zip:
+    description: Path of the built onegrid-app.zip.
+    value: ${{ steps.zip.outputs.zip }}
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+      with:
+        node-version: '22'
+
+    - name: Install report-app runtime dependencies
+      shell: bash
+      working-directory: OGE-OneGrid/report-app
+      run: npm install --omit=dev --no-audit --no-fund
+
+    - name: Build webapp (SSR) with the /webapp base path
+      shell: bash
+      working-directory: OGE-OneGrid/webapp
+      env:
+        APP_BASE_PATH: /webapp
+      run: |
+        npm install --include=dev --no-audit --no-fund
+        npm run build
+        # Ship only the SSR runtime dependencies.
+        npm prune --omit=dev
+
+    - name: Stage the package
+      shell: bash
+      env:
+        PACKAGE_VERSION: ${{ inputs.version }}
+      run: |
+        set -euo pipefail
+        if [[ ! "$PACKAGE_VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.-]+)?$ ]]; then
+          echo "::error title=version::'$PACKAGE_VERSION' isn't a semantic version."
+          exit 1
+        fi
+        SRC=OGE-OneGrid
+        STAGE="$RUNNER_TEMP/onegrid-app"
+        rm -rf "$STAGE"
+        mkdir -p "$STAGE"
+
+        # report-app: server and its runtime node_modules.
+        cp -R "$SRC/report-app" "$STAGE/report-app"
+        rm -rf "$STAGE/report-app/node_modules/.cache"
+        # Never ship a resolved Fabric target: each tenant is wired through app settings.
+        rm -f "$STAGE/report-app/server/target.json" "$STAGE/report-app/server/target.local.json"
+
+        # webapp: prebuilt SSR output, server.mjs and the pruned runtime node_modules.
+        cp -R "$SRC/webapp" "$STAGE/webapp"
+        rm -rf "$STAGE/webapp/dist-sample" "$STAGE/webapp/.vite" "$STAGE/webapp/node_modules/.cache"
+
+        # Chat agent add-on (source only; started on demand).
+        if [ -d "$SRC/chatagent" ]; then
+          cp -R "$SRC/chatagent" "$STAGE/chatagent"
+          rm -rf "$STAGE/chatagent/node_modules/.cache"
+        fi
+
+        # Governance manifests at the OGE root, if any.
+        for f in "$SRC"/governance-manifest*.json; do
+          [ -e "$f" ] && cp "$f" "$STAGE/" || true
+        done
+
+        # Root package.json: the App Service entry point, with the release version.
+        cat > "$STAGE/package.json" <<JSON
+        {
+          "name": "onegrid-app",
+          "private": true,
+          "version": "$PACKAGE_VERSION",
+          "type": "module",
+          "scripts": {
+            "start": "node report-app/server/index.js"
+          }
+        }
+        JSON
+        echo "Staged package contents:"
+        ls -la "$STAGE"
+
+    - name: Zip the package (contents at the archive root)
+      id: zip
+      shell: bash
+      run: |
+        set -euo pipefail
+        OUT="$RUNNER_TEMP/onegrid-app.zip"
+        rm -f "$OUT"
+        ( cd "$RUNNER_TEMP/onegrid-app" && zip -qr "$OUT" . )
+        ls -la "$OUT"
+        echo "zip=$OUT" >> "$GITHUB_OUTPUT"
