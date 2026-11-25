@@ -110,6 +110,18 @@ def compare_values(old: object, new: object, path: str, problems: list[str], not
                 compare_values(old[key], new[key], child, problems, notes)
         return
     if isinstance(old, list) and isinstance(new, list):
+        if _named_items(old) and _named_items(new):
+            # Lists such as environmentVariables: match items by name, not position.
+            old_by, new_by = {i["name"]: i for i in old}, {i["name"]: i for i in new}
+            for name in [n for n in old_by if n not in new_by]:
+                problems.append(f"{path}: item '{name}' removed")
+            for name in [n for n in new_by if n not in old_by]:
+                problems.append(f"{path}: item '{name}' added ({short(new_by[name])})")
+            for name in [n for n in old_by if n in new_by]:
+                compare_values(old_by[name], new_by[name], f"{path}[{name}]", problems, notes)
+            if [n for n in old_by if n in new_by] != [n for n in new_by if n in old_by]:
+                problems.append(f"{path}: items reordered")
+            return
         if len(old) != len(new):
             problems.append(f"{path}: {len(old)} items became {len(new)}")
             return
@@ -122,7 +134,26 @@ def compare_values(old: object, new: object, path: str, problems: list[str], not
         if normalize_expression(old) != normalize_expression(new):
             notes.append(f"{path}: unevaluated expression changed\n      was {short(old, 200)}\n      now {short(new, 200)}")
         return
+    if isinstance(old, str) and isinstance(new, str) and ("\n" in old or "\n" in new):
+        problems.append(f"{path}: text changed\n" + _text_diff(old, new))
+        return
     problems.append(f"{path}: {short(old)} -> {short(new)}")
+
+
+def _named_items(items: list) -> bool:
+    names = [i.get("name") for i in items if isinstance(i, dict)]
+    return len(names) == len(items) and all(isinstance(n, str) for n in names) and len(set(names)) == len(names)
+
+
+def _text_diff(old: str, new: str, limit: int = 30) -> str:
+    """The changed lines of a multi-line value (a deployment script), as a short unified diff."""
+    import difflib
+
+    lines = [line.rstrip("\r") for line in difflib.unified_diff(
+        old.splitlines(), new.splitlines(), lineterm="", n=0)][2:]
+    lines = [line for line in lines if not line.startswith("@@")]
+    shown = lines[:limit] + ([f"... {len(lines) - limit} more changed lines"] if len(lines) > limit else [])
+    return "\n".join("      " + short(line, 160) for line in shown)
 
 
 def short(value: object, limit: int = 90) -> str:

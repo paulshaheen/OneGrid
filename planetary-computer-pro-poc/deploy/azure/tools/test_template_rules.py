@@ -57,6 +57,28 @@ class SnapshotComparisonTests(unittest.TestCase):
         problems, _ = snapshots.compare_snapshots(snap(self.BASE), snap(changed))
         self.assertEqual(len(problems), 1)
 
+    def test_named_items_are_matched_by_name(self):
+        old = dict(self.BASE, properties={"env": [{"name": "A", "value": "1"}, {"name": "B", "value": "2"}]})
+        new = dict(self.BASE, properties={"env": [{"name": "A", "value": "1"}, {"name": "B", "value": "2"}, {"name": "C", "value": "3"}]})
+        problems, _ = snapshots.compare_snapshots(snap(old), snap(new))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("item 'C' added", problems[0])
+
+    def test_changed_named_item_and_reorder_are_reported(self):
+        old = dict(self.BASE, properties={"env": [{"name": "A", "value": "1"}, {"name": "B", "value": "2"}]})
+        new = dict(self.BASE, properties={"env": [{"name": "B", "value": "9"}, {"name": "A", "value": "1"}]})
+        problems, _ = snapshots.compare_snapshots(snap(old), snap(new))
+        self.assertTrue(any("[B].value: 2 -> 9" in p for p in problems), problems)
+        self.assertTrue(any("items reordered" in p for p in problems), problems)
+
+    def test_script_changes_show_the_changed_lines(self):
+        old = dict(self.BASE, properties={"script": "a\nb\nc"})
+        new = dict(self.BASE, properties={"script": "a\nB\nc"})
+        problems, _ = snapshots.compare_snapshots(snap(old), snap(new))
+        self.assertEqual(len(problems), 1)
+        self.assertIn("-b", problems[0])
+        self.assertIn("+B", problems[0])
+
     def test_added_and_removed_resources(self):
         other = {"id": "/x/b", "type": "T", "name": "b"}
         problems, _ = snapshots.compare_snapshots(snap(self.BASE), snap(other))

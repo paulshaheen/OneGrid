@@ -102,9 +102,9 @@ GROUPS: list[tuple[str, str, list[str]]] = [
     ),
     (
         "Source and internal",
-        "Where the deployment scripts get the provisioner, and the internal per-deployment "
-        "seed. Pin the source for production environments.",
-        ["oneGridRepoUrl", "oneGridRef", "deploymentToken"],
+        "Where the deployment scripts get the provisioner and the data bundle, and the internal "
+        "per-deployment seed. Pin the source for production environments.",
+        ["oneGridRepoUrl", "oneGridRef", "oneGridDataBundleUrl", "deploymentToken"],
     ),
 ]
 UNGROUPED = "Ungrouped"
@@ -130,8 +130,10 @@ NOTES: dict[str, str] = {
                                      "reference or `az.getSecret()`), never as plain text.",
     "oneGridAppPackageUrl": "The default points at the mutable `app-latest` release. Pin a "
                             "versioned package for production.",
-    "oneGridRef": "The scripts clone with `git clone --depth 1 --branch`, which accepts a "
-                  "branch or tag but not a commit SHA. Pin a tag for production.",
+    "oneGridRef": "Pin a release tag or a commit SHA for production; a branch such as "
+                  "`main` changes under you.",
+    "oneGridDataBundleUrl": "The default points at the latest release's bundle. Pin a "
+                            "versioned bundle for production.",
     "deploymentToken": "Don't set it. Every deployment gets a new Aurora Key Vault name and "
                        "re-runs the deployment scripts because of it.",
 }

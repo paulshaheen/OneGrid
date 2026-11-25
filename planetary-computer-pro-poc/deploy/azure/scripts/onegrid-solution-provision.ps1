@@ -104,15 +104,23 @@ if (Test-Path $work) { Remove-Item $work -Recurse -Force }
 $env:GIT_LFS_SKIP_SMUDGE = '1'   # data is cloud-seeded from the release bundle, not LFS
 $cloned = $false
 if (Have 'git') {
-  Log "cloning $repo ($ref) via git..."
-  try { & git clone --depth 1 --branch $ref $repo $work 2>&1 | Out-Null } catch { Log "git clone failed: $($_.Exception.Message)" 'Yellow' }
-  $cloned = (Test-Path $work) -and (@(Get-ChildItem $work -Force -ErrorAction SilentlyContinue).Count -gt 0)
+  # init + fetch rather than `clone --branch`, so $ref can be a branch, a tag, or a full
+  # commit SHA (a pinned deployment).
+  Log "fetching $repo ($ref) via git..."
+  try {
+    & git init --quiet $work 2>&1 | Out-Null
+    & git -C $work remote add origin $repo 2>&1 | Out-Null
+    & git -C $work fetch --quiet --depth 1 origin $ref 2>&1 | Out-Null
+    & git -C $work checkout --quiet FETCH_HEAD 2>&1 | Out-Null
+  } catch { Log "git fetch failed: $($_.Exception.Message)" 'Yellow' }
+  $cloned = (Test-Path $work) -and (@(Get-ChildItem $work -Force -Exclude '.git' -ErrorAction SilentlyContinue).Count -gt 0)
 }
 if (-not $cloned) {
-  # git-less fallback: download the branch tarball from GitHub codeload (no git, no LFS).
+  # git-less fallback: download the source zip from GitHub codeload (no git, no LFS). The
+  # zip/<ref> form accepts a branch, a tag, or a commit SHA.
   # Invoke-WebRequest + Expand-Archive are native to pwsh, so this needs no extra tooling.
   $slug = ($repo -replace '^https?://github\.com/', '' -replace '\.git$', '')
-  $zipUrl = "https://codeload.github.com/$slug/zip/refs/heads/$ref"
+  $zipUrl = "https://codeload.github.com/$slug/zip/$ref"
   Log "git unavailable/failed - downloading source zip: $zipUrl"
   if (Test-Path $work) { Remove-Item $work -Recurse -Force }
   $zip = Join-Path ([IO.Path]::GetTempPath()) 'onegrid-src.zip'
@@ -157,7 +165,7 @@ $cfg = [ordered]@{
     siteCount       = 8
     workspaceAdmins = @($env:FABRIC_WORKSPACE_ADMIN_OBJECT_ID | Where-Object { $_ })
   }
-  data       = [ordered]@{ bundleUrl = 'https://github.com/paulshaheen/OneGrid/releases/latest/download/onegrid-data.zip' }
+  data       = [ordered]@{ bundleUrl = $(if ($env:ONEGRID_DATA_BUNDLE_URL) { $env:ONEGRID_DATA_BUNDLE_URL } else { 'https://github.com/paulshaheen/OneGrid/releases/latest/download/onegrid-data.zip' }) }
   telemetry  = [ordered]@{ enabled = $false }
   reuseExistingFoundry = $reuseFoundry
   pcp = [ordered]@{

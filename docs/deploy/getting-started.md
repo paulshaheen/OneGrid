@@ -321,8 +321,9 @@ the full design.
 | Model deployment type | `openAiSkuName` | `GlobalStandard` | Your processing-geography requirements |
 | GPU size | `auroraInstanceType` | `Standard_NC24ads_A100_v4` | Aurora requires an A100-class size |
 | Forecast cadence | `auroraJobCron` | `0 1,7,13,19 * * *` (UTC) | About one hour after each 00, 06, 12, and 18 UTC cycle |
-| Provisioner source | `oneGridRepoUrl`, `oneGridRef` | The public repository, `main` | Pin a release tag; a commit SHA doesn't work with the scripts' `git clone --branch` |
+| Provisioner source | `oneGridRepoUrl`, `oneGridRef` | The public repository, `main` | Pin a release tag or a full commit SHA |
 | Application package | `oneGridAppPackageUrl` | The `app-latest` release asset | Pin a versioned package |
+| Historical data bundle | `oneGridDataBundleUrl` | The latest release's `onegrid-data.zip` | Pin a versioned bundle when you seed data |
 
 The [cost estimate](cost-estimate.md) explains how each choice affects cost, and the
 [known issues](known-issues.md#mutable-source-defaults) explain the source defaults.

@@ -13,9 +13,9 @@ Part of the [OneGrid landing zone design guide](../../architecture/design-guide.
 
 [Deploy OneGrid](../README.md) | [Deploy from the command line](../deploy-cli.md) | [Parameter files](../../../planetary-computer-pro-poc/deploy/azure/parameters/README.md)
 
-The OneGrid template, [`main.bicep`](../../../planetary-computer-pro-poc/deploy/azure/main.bicep), declares 45 parameters. The compiled [`azuredeploy.json`](../../../planetary-computer-pro-poc/deploy/azure/azuredeploy.json) declares the same set. This page is generated from the template and the [portal form](../../../planetary-computer-pro-poc/deploy/azure/createUiDefinition.json), so it always matches the code.
+The OneGrid template, [`main.bicep`](../../../planetary-computer-pro-poc/deploy/azure/main.bicep), declares 46 parameters. The compiled [`azuredeploy.json`](../../../planetary-computer-pro-poc/deploy/azure/azuredeploy.json) declares the same set. This page is generated from the template and the [portal form](../../../planetary-computer-pro-poc/deploy/azure/createUiDefinition.json), so it always matches the code.
 
-- **35** parameters are set by the portal form; **10** are available only from the command line or a parameter file.
+- **35** parameters are set by the portal form; **11** are available only from the command line or a parameter file.
 - No parameter is required: every parameter has a default. A deployment with no parameters creates only GeoCatalog, sample storage, and the Microsoft Foundry model, because those are the only components whose switches default to `true`.
 - The **Template description** column reproduces each parameter's `@description` text verbatim, including the template's own product names. A **Note** adds context where the code behaves differently from the description.
 - **Form default** is what the portal form sends when you accept every default on every step. A command-line deployment uses the **Default** column instead, so set component switches explicitly; see [Portal defaults that differ from the template](#portal-defaults-that-differ-from-the-template).
@@ -33,7 +33,7 @@ The OneGrid template, [`main.bicep`](../../../planetary-computer-pro-poc/deploy/
 | [Microsoft Fabric](#microsoft-fabric) | [`createFabricCapacity`](#param-createfabriccapacity), [`fabricCapacitySku`](#param-fabriccapacitysku), [`fabricCapacityAdmin`](#param-fabriccapacityadmin), [`fabricCapacityId`](#param-fabriccapacityid), [`fabricWorkspaceName`](#param-fabricworkspacename), [`createFabricConnection`](#param-createfabricconnection), [`fabricConnectionId`](#param-fabricconnectionid), [`deployUnifiedModel`](#param-deployunifiedmodel) |
 | [Web app](#web-app) | [`chatAgentAppServiceSku`](#param-chatagentappservicesku), [`oneGridModules`](#param-onegridmodules), [`oneGridAppPackageUrl`](#param-onegridapppackageurl) |
 | [Identity and sign-in](#identity-and-sign-in) | [`enableEntraSignIn`](#param-enableentrasignin), [`entraSignInClientId`](#param-entrasigninclientid), [`grantProvisionerGraphPermission`](#param-grantprovisionergraphpermission), [`refreshServicePrincipalClientId`](#param-refreshserviceprincipalclientid), [`refreshServicePrincipalObjectId`](#param-refreshserviceprincipalobjectid), [`refreshServicePrincipalSecret`](#param-refreshserviceprincipalsecret) |
-| [Source and internal](#source-and-internal) | [`oneGridRepoUrl`](#param-onegridrepourl), [`oneGridRef`](#param-onegridref), [`deploymentToken`](#param-deploymenttoken) |
+| [Source and internal](#source-and-internal) | [`oneGridRepoUrl`](#param-onegridrepourl), [`oneGridRef`](#param-onegridref), [`oneGridDataBundleUrl`](#param-onegriddatabundleurl), [`deploymentToken`](#param-deploymenttoken) |
 
 ## Region and components
 
@@ -142,12 +142,13 @@ Microsoft Entra sign-in for the web app and the identity that binds and refreshe
 
 ## Source and internal
 
-Where the deployment scripts get the provisioner, and the internal per-deployment seed. Pin the source for production environments.
+Where the deployment scripts get the provisioner and the data bundle, and the internal per-deployment seed. Pin the source for production environments.
 
 | Parameter | Type | Default | Portal form | Template description |
 | --- | --- | --- | --- | --- |
 | <a id="param-onegridrepourl"></a>`oneGridRepoUrl` | string | `https://github.com/paulshaheen/OneGrid.git` | Not on the form; the template default applies. | Git repository the in-template provisioner clones OneGrid deploy.ps1 + accelerator content from. The OneGrid monorepo keeps the orchestrator at planetary-computer-pro-poc/infra/deploy.ps1. |
-| <a id="param-onegridref"></a>`oneGridRef` | string | `main` | Not on the form; the template default applies. | Git ref (branch/tag/commit) of the OneGrid repository to deploy. **Note:** The scripts clone with `git clone --depth 1 --branch`, which accepts a branch or tag but not a commit SHA. Pin a tag for production. |
+| <a id="param-onegridref"></a>`oneGridRef` | string | `main` | Not on the form; the template default applies. | Git ref of the OneGrid repository to deploy: a branch, a tag, or a full commit SHA. The deployment scripts fetch the provisioner, the Fabric content and the forecast pipeline source from it. Pin a release tag for production. **Note:** Pin a release tag or a commit SHA for production; a branch such as `main` changes under you. |
+| <a id="param-onegriddatabundleurl"></a>`oneGridDataBundleUrl` | string | `https://github.com/paulshaheen/OneGrid/releases/latest/download/onegrid-data.zip` | Not on the form; the template default applies. | URL of the historical data bundle (onegrid-data.zip) that the data seed (deployOneGridData) loads into the lakehouse and eventhouse. Pin a versioned release asset for repeatable deployments. **Note:** The default points at the latest release's bundle. Pin a versioned bundle for production. |
 | <a id="param-deploymenttoken"></a>`deploymentToken` | string | `utcNow()` (expression) | Not on the form; the template default applies. | Internal: unique per-deployment seed (do not set manually). Used ONLY to keep the Aurora Key Vault name fresh on every deployment operation, because Key Vault soft-deletes for 90 days and a name derived only from the resource group id collides with a vault left over from an earlier failed/torn-down deployment into the same RG (ConflictError: "A vault with the same name already exists in deleted state"). **Note:** Don't set it. Every deployment gets a new Aurora Key Vault name and re-runs the deployment scripts because of it. |
 
 ## Portal form coverage
@@ -161,7 +162,7 @@ Each portal step sets these parameters. The step names match the tabs of the **D
 | App modules | [`oneGridModules`](#param-onegridmodules) |
 | AI | [`openAiDeploymentName`](#param-openaideploymentname), [`auroraInstanceType`](#param-aurorainstancetype), [`auroraModelAssetId`](#param-auroramodelassetid), [`createAuroraModelDeployment`](#param-createauroramodeldeployment), [`auroraJobImage`](#param-aurorajobimage), [`auroraJobCron`](#param-aurorajobcron) |
 | Fabric plane | [`entraSignInClientId`](#param-entrasigninclientid), [`grantProvisionerGraphPermission`](#param-grantprovisionergraphpermission), [`refreshServicePrincipalClientId`](#param-refreshserviceprincipalclientid), [`refreshServicePrincipalObjectId`](#param-refreshserviceprincipalobjectid), [`refreshServicePrincipalSecret`](#param-refreshserviceprincipalsecret), [`fabricCapacityId`](#param-fabriccapacityid), [`createFabricCapacity`](#param-createfabriccapacity), [`fabricCapacitySku`](#param-fabriccapacitysku), [`fabricCapacityAdmin`](#param-fabriccapacityadmin), [`fabricWorkspaceName`](#param-fabricworkspacename), [`fabricConnectionId`](#param-fabricconnectionid), [`createFabricConnection`](#param-createfabricconnection), [`chatAgentAppServiceSku`](#param-chatagentappservicesku), [`deployUnifiedModel`](#param-deployunifiedmodel) |
-| Not on the form | [`geoCatalogTier`](#param-geocatalogtier), [`openAiModelName`](#param-openaimodelname), [`openAiModelVersion`](#param-openaimodelversion), [`openAiSkuName`](#param-openaiskuname), [`openAiCapacity`](#param-openaicapacity), [`auroraJobImageTag`](#param-aurorajobimagetag), [`oneGridAppPackageUrl`](#param-onegridapppackageurl), [`oneGridRepoUrl`](#param-onegridrepourl), [`oneGridRef`](#param-onegridref), [`deploymentToken`](#param-deploymenttoken) |
+| Not on the form | [`geoCatalogTier`](#param-geocatalogtier), [`openAiModelName`](#param-openaimodelname), [`openAiModelVersion`](#param-openaimodelversion), [`openAiSkuName`](#param-openaiskuname), [`openAiCapacity`](#param-openaicapacity), [`auroraJobImageTag`](#param-aurorajobimagetag), [`oneGridAppPackageUrl`](#param-onegridapppackageurl), [`oneGridRepoUrl`](#param-onegridrepourl), [`oneGridRef`](#param-onegridref), [`oneGridDataBundleUrl`](#param-onegriddatabundleurl), [`deploymentToken`](#param-deploymenttoken) |
 
 ## Portal defaults that differ from the template
 

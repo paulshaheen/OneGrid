@@ -185,8 +185,11 @@ param deployUnifiedModel bool = true
 @description('Git repository the in-template provisioner clones OneGrid deploy.ps1 + accelerator content from. The OneGrid monorepo keeps the orchestrator at planetary-computer-pro-poc/infra/deploy.ps1.')
 param oneGridRepoUrl string = 'https://github.com/paulshaheen/OneGrid.git'
 
-@description('Git ref (branch/tag/commit) of the OneGrid repository to deploy.')
+@description('Git ref of the OneGrid repository to deploy: a branch, a tag, or a full commit SHA. The deployment scripts fetch the provisioner, the Fabric content and the forecast pipeline source from it. Pin a release tag for production.')
 param oneGridRef string = 'main'
+
+@description('URL of the historical data bundle (onegrid-data.zip) that the data seed (deployOneGridData) loads into the lakehouse and eventhouse. Pin a versioned release asset for repeatable deployments.')
+param oneGridDataBundleUrl string = 'https://github.com/paulshaheen/OneGrid/releases/latest/download/onegrid-data.zip'
 
 @description('Internal: unique per-deployment seed (do not set manually). Used ONLY to keep the Aurora Key Vault name fresh on every deployment operation, because Key Vault soft-deletes for 90 days and a name derived only from the resource group id collides with a vault left over from an earlier failed/torn-down deployment into the same RG (ConflictError: "A vault with the same name already exists in deleted state").')
 param deploymentToken string = utcNow()
@@ -196,6 +199,10 @@ param deploymentToken string = utcNow()
 // ------------------------------------------------------------------------------------
 
 var namePrefix = 'pcpro'
+
+// The OneGrid release this template belongs to. tools/prepare_release.py sets it when a
+// release is cut; 'dev' marks a template taken from a branch.
+var releaseVersion = 'dev'
 // When no name is supplied (e.g. left blank in the portal form) generate a unique one
 // here in the template — uniqueString() is an ARM function and is not available in
 // createUiDefinition.json, so name generation must live in the template.
@@ -719,6 +726,8 @@ var provisionCommonEnv = [
   { name: 'REFRESH_SP_CLIENT_ID', value: refreshServicePrincipalClientId }
   { name: 'REFRESH_SP_OBJECT_ID', value: refreshServicePrincipalObjectId }
   { name: 'REFRESH_SP_SECRET', secureValue: refreshServicePrincipalSecret }
+  // Historical data bundle for the data phase (deployOneGridData).
+  { name: 'ONEGRID_DATA_BUNDLE_URL', value: oneGridDataBundleUrl }
 ]
 
 // --- APP plane -----------------------------------------------------------------------
@@ -1041,10 +1050,12 @@ resource auroraImageBuild 'Microsoft.Resources/deploymentScripts@2023-08-01' = i
       { name: 'IDENTITY_CLIENT_ID', value: buildAuroraImage ? auroraJobIdentity.properties.clientId : '' }
       { name: 'SUBSCRIPTION_ID', value: subscription().subscriptionId }
     ]
+    // Fetches oneGridRef with init + fetch rather than `clone --branch`, so a branch, a tag
+    // or a full commit SHA all work.
     // Single-quoted string with explicit \n escapes so the compiled scriptContent is pure
     // LF. A multi-line ''' literal on a CRLF-saved file bakes in \r, which breaks bash in
     // the Linux container (e.g. "set: pipefail\r: invalid option name").
-    scriptContent: 'set -euo pipefail\necho "az login --identity ($IDENTITY_CLIENT_ID)"\naz login --identity --username "$IDENTITY_CLIENT_ID" --allow-no-subscriptions -o none\naz account set --subscription "$SUBSCRIPTION_ID" -o none 2>/dev/null || true\nif ! command -v git >/dev/null 2>&1; then (apk add --no-cache git 2>/dev/null) || (apt-get update -y && apt-get install -y git); fi\nrm -rf /tmp/src\necho "cloning $ONEGRID_REPO ($ONEGRID_REF)"\ngit clone --depth 1 --branch "$ONEGRID_REF" "$ONEGRID_REPO" /tmp/src\ncd /tmp/src/planetary-computer-pro-poc\necho "building aurora-pipeline:$IMAGE_TAG into $ACR_NAME (ACR Task)"\naz acr build -r "$ACR_NAME" -t "aurora-pipeline:$IMAGE_TAG" aurora\necho "done"\n'
+    scriptContent: 'set -euo pipefail\necho "az login --identity ($IDENTITY_CLIENT_ID)"\naz login --identity --username "$IDENTITY_CLIENT_ID" --allow-no-subscriptions -o none\naz account set --subscription "$SUBSCRIPTION_ID" -o none 2>/dev/null || true\nif ! command -v git >/dev/null 2>&1; then (apk add --no-cache git 2>/dev/null) || (apt-get update -y && apt-get install -y git); fi\nrm -rf /tmp/src\necho "fetching $ONEGRID_REPO ($ONEGRID_REF)"\ngit init -q /tmp/src\ngit -C /tmp/src remote add origin "$ONEGRID_REPO"\ngit -C /tmp/src fetch -q --depth 1 origin "$ONEGRID_REF"\ngit -C /tmp/src checkout -q FETCH_HEAD\ncd /tmp/src/planetary-computer-pro-poc\necho "building aurora-pipeline:$IMAGE_TAG into $ACR_NAME (ACR Task)"\naz acr build -r "$ACR_NAME" -t "aurora-pipeline:$IMAGE_TAG" aurora\necho "done"\n'
   }
   dependsOn: [
     auroraJobAcrContributor
@@ -1242,3 +1253,6 @@ output oneGridAppEnabled bool = deployOneGridAppEffective
 output oneGridPhases string = deployFabricPlaneEffective ? ogPhasesCsv : 'not-deployed'
 @description('Public URL of the OneGrid chat/report web app (the ARM-declared App Service). It runs the prebuilt release package from the start; chat and reports work once the provisioner adds the Fabric-derived app settings.')
 output oneGridAppUrl string = deployOneGridAppEffective ? 'https://${chatAgentSite.properties.defaultHostName}' : 'not-deployed'
+
+@description('OneGrid release this template belongs to; "dev" for a template taken from a branch rather than a release.')
+output releaseVersion string = releaseVersion

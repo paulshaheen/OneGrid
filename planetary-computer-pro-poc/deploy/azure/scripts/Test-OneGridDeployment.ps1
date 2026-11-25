@@ -310,6 +310,9 @@ if ($deployment) {
         timestamp     = $props.timestamp
         duration      = $props.duration
         templateHash  = $props.templateHash
+        # The release the template came from ('dev' for a branch); absent before the output existed.
+        releaseVersion = Get-Output 'releaseVersion'
+        oneGridRef     = Get-DeploymentParameter 'oneGridRef'
     }
     switch ($state) {
         'Succeeded' { Add-Check -Row 'Provisioning' -Check 'ARM deployment state' -Status PASS -Detail "Succeeded at $($props.timestamp) (duration $($props.duration))" -Evidence $deploymentEvidence }
@@ -942,7 +945,9 @@ $opsFacts = [ordered]@{
     oneGridRef          = Get-DeploymentParameter 'oneGridRef'
     oneGridRepoUrl      = Get-DeploymentParameter 'oneGridRepoUrl'
     appPackageUrl       = Get-DeploymentParameter 'oneGridAppPackageUrl'
-    openAiModel         = "$(Get-DeploymentParameter 'openAiModelName') $(Get-DeploymentParameter 'openAiModelVersion')"
+    dataBundleUrl       = Get-DeploymentParameter 'oneGridDataBundleUrl'
+    releaseVersion      = Get-Output 'releaseVersion'
+    openAiModel        = "$(Get-DeploymentParameter 'openAiModelName') $(Get-DeploymentParameter 'openAiModelVersion')"
     historicalDataSeed  = Get-DeploymentParameter 'deployOneGridData'
     unifiedModel        = Get-DeploymentParameter 'deployUnifiedModel'
     managedIdentities   = $(if (Get-Output 'managedIdentityNames') { Get-Output 'managedIdentityNames' } else { @('pcpro-ingest-identity', 'pcpro-fabricplane-identity', 'pcpro-aurora-job-identity') })

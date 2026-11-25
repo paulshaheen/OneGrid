@@ -98,19 +98,16 @@ parameters can install different code:
 - `oneGridRef` is `main`, and `oneGridRepoUrl` is the public repository. The deployment
   scripts clone the provisioner, the Fabric content, and the forecast pipeline source from
   there.
-- The in-template wrapper always seeds historical data from
-  `releases/latest/download/onegrid-data.zip`. That URL isn't a template parameter.
-- `oneGridRef`'s description says it accepts a branch, tag, or commit. The scripts clone with
-  `git clone --depth 1 --branch`, which accepts only a branch or tag, and the source-archive
-  fallback resolves branches only.
+- `oneGridDataBundleUrl` points at the latest release's `onegrid-data.zip`.
 
-- **Workaround:** For production, pin `oneGridRef` to a release tag, and point
-  `oneGridAppPackageUrl` at a versioned package that you retain. Record both with the
-  environment. The [release and rollback procedure](../operations-runbook.md#change-release-and-rollback)
+- **Workaround:** For production, pin `oneGridRef` to a release tag or a full commit SHA, and
+  point `oneGridAppPackageUrl` and `oneGridDataBundleUrl` at versioned assets that you retain.
+  Record them with the environment; the `releaseVersion` output and `Test-OneGridDeployment.ps1`
+  evidence record what a deployment used. The [release and rollback procedure](../operations-runbook.md#change-release-and-rollback)
   explains why a published release doesn't establish what a tenant runs.
 - **Status:** Open.
 - **Source:** [`main.bicep`](../../planetary-computer-pro-poc/deploy/azure/main.bicep)
-  (`oneGridAppPackageUrl`, `oneGridRef`, `auroraImageBuild`);
+  (`oneGridAppPackageUrl`, `oneGridRef`, `oneGridDataBundleUrl`);
   [`onegrid-solution-provision.ps1`](../../planetary-computer-pro-poc/deploy/azure/scripts/onegrid-solution-provision.ps1).
 
 ### Manual app setting changes don't survive a redeployment
@@ -279,6 +276,8 @@ the old behavior until you redeploy it from a ref and a package that include the
 | The portal and `deployFabricPlane` said the Fabric plane needs an existing Fabric capacity. | The text names both choices: an existing capacity, or a new one with `createFabricCapacity`. | No action needed. |
 | The data seed option said it was off by default, but the form preselects it. | The text says the form selects the option by default. | No action needed. |
 | The portal's **New Fabric capacity SKU** list stopped at `F256`. | The list offers `F2` through `F2048`, the same range as the template. | No action needed. |
+| `oneGridRef` worked only with a branch or tag, although its description promised a commit; the source-zip fallback worked only with branches. | The deployment scripts fetch any ref (branch, tag, or full commit SHA), and the fallback downloads the zip for any ref. | Redeploy with a pinned `oneGridRef` if you want one. |
+| The data seed always used the latest release's `onegrid-data.zip`. | `oneGridDataBundleUrl` sets the bundle; its default is unchanged. | No action needed. |
 | Portal and template text used an earlier name for the model service. | The text names Microsoft Foundry throughout. | No action needed. |
 
 ## Next steps
