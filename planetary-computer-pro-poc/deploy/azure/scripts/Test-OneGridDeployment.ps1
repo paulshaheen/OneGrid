@@ -296,6 +296,16 @@ if (-not $deploymentResult.Ok -or -not $deployment) {
 # ------------------------------------------------------------------------------------------
 # Provisioning
 # ------------------------------------------------------------------------------------------
+# ARM evaluates outputs only for a deployment that succeeded. Without them the component checks
+# can't tell what was deployed, so they say so instead of reporting components as off.
+$script:NoOutputs = [bool]$deployment -and $null -eq $outputs
+if ($script:NoOutputs) {
+    Add-Check -Row 'Provisioning' -Check 'Deployment outputs' -Status WARN -Detail 'none: ARM returns outputs only for a deployment that succeeded, so the component checks below are not run' -Fix 'Fix the failed operations and redeploy, then run this script again.'
+}
+function Get-OffReason([string] $Switch) {
+    if ($script:NoOutputs) { return 'not checked: the deployment failed, so it has no outputs' }
+    return "$Switch was off"
+}
 $appEnabled = [bool](Get-Output 'oneGridAppEnabled')
 $fabricEnabled = [bool](Get-Output 'fabricPlaneEnabled')
 $geoCatalogId = Get-Output 'geoCatalogResourceId'
@@ -450,7 +460,7 @@ $appSettings = @{}
 $appPrincipalId = $null
 $health = $null
 if (-not $appEnabled -or -not (Test-Deployed $appUrl)) {
-    foreach ($row in 'App', 'Sign-in', 'Governance') { Add-Check -Row $row -Check 'OneGrid web app' -Status 'N/A' -Detail 'deployOneGridApp was off (or the Fabric plane it needs)' }
+    foreach ($row in 'App', 'Sign-in', 'Governance') { Add-Check -Row $row -Check 'OneGrid web app' -Status 'N/A' -Detail $(if ($script:NoOutputs) { Get-OffReason 'deployOneGridApp' } else { 'deployOneGridApp was off (or the Fabric plane it needs)' }) }
 } else {
     $appUrl = $appUrl.TrimEnd('/')
     $appHost = ([uri]$appUrl).Host
@@ -566,7 +576,7 @@ if (-not $appEnabled -or -not (Test-Deployed $appUrl)) {
 # ------------------------------------------------------------------------------------------
 $fabricRows = 'Fabric target', 'Semantic model', 'Telemetry', 'Asset context'
 if (-not $fabricEnabled) {
-    foreach ($row in $fabricRows) { Add-Check -Row $row -Check 'Fabric plane' -Status 'N/A' -Detail 'deployFabricPlane was off (or sample storage it needs)' }
+    foreach ($row in $fabricRows) { Add-Check -Row $row -Check 'Fabric plane' -Status 'N/A' -Detail $(if ($script:NoOutputs) { Get-OffReason 'deployFabricPlane' } else { 'deployFabricPlane was off (or sample storage it needs)' }) }
 } elseif ($SkipFabric) {
     foreach ($row in $fabricRows) { Add-Check -Row $row -Check 'Fabric plane' -Status SKIPPED -Detail '-SkipFabric' }
 } else {
@@ -762,7 +772,7 @@ Test-Container -Row 'App' -Name 'onegrid-app-package' -Expected ($appEnabled -an
 # Geospatial
 # ------------------------------------------------------------------------------------------
 if (-not (Test-Deployed $geoCatalogId)) {
-    Add-Check -Row 'Geospatial' -Check 'GeoCatalog' -Status 'N/A' -Detail 'deployGeoCatalog was off'
+    Add-Check -Row 'Geospatial' -Check 'GeoCatalog' -Status 'N/A' -Detail (Get-OffReason 'deployGeoCatalog')
 } else {
     $catalog = Invoke-AzCli -Arguments (@('resource', 'show', '--ids', $geoCatalogId) + $subArgs)
     if ($catalog.Ok -and $catalog.Json.properties.provisioningState -eq 'Succeeded') {
@@ -804,7 +814,7 @@ if (-not (Test-Deployed $geoCatalogId)) {
 $aiEndpoint = [string](Get-Output 'aiAgentEndpoint')
 $aiDeploymentName = [string](Get-Output 'aiAgentDeployment')
 if (-not (Test-Deployed $aiEndpoint)) {
-    Add-Check -Row 'AI' -Check 'Model deployment' -Status 'N/A' -Detail 'deployAiAgent was off'
+    Add-Check -Row 'AI' -Check 'Model deployment' -Status 'N/A' -Detail (Get-OffReason 'deployAiAgent')
 } else {
     $accounts = Invoke-AzCli -Arguments (@('cognitiveservices', 'account', 'list', '--resource-group', $ResourceGroupName) + $subArgs)
     $aiAccount = if ($accounts.Ok) { @($accounts.Json | Where-Object { ([string]$_.properties.endpoint).TrimEnd('/') -eq $aiEndpoint.TrimEnd('/') }) | Select-Object -First 1 } else { $null }
@@ -837,7 +847,7 @@ if (-not (Test-Deployed $aiEndpoint)) {
 if ($SkipWeather) {
     Add-Check -Row 'Weather' -Check 'Aurora' -Status SKIPPED -Detail '-SkipWeather'
 } elseif (-not (Test-Deployed $auroraWorkspace)) {
-    Add-Check -Row 'Weather' -Check 'Aurora' -Status 'N/A' -Detail 'deployAuroraModel was off'
+    Add-Check -Row 'Weather' -Check 'Aurora' -Status 'N/A' -Detail (Get-OffReason 'deployAuroraModel')
 } else {
     $subPath = "/subscriptions/$SubscriptionId/resourceGroups/$ResourceGroupName/providers"
     $endpointName = [string](Get-Output 'auroraEndpoint')
@@ -887,7 +897,7 @@ if ($SkipWeather) {
         }
         Test-Container -Row 'Weather' -Name 'aurora-channel' -Expected (Test-Deployed $storageAccount)
     } else {
-        Add-Check -Row 'Weather' -Check 'Forecast job' -Status 'N/A' -Detail 'deployAuroraSchedule was off'
+        Add-Check -Row 'Weather' -Check 'Forecast job' -Status 'N/A' -Detail (Get-OffReason 'deployAuroraSchedule')
     }
 
     if ($appEnabled -and (Test-Deployed $appUrl)) {
