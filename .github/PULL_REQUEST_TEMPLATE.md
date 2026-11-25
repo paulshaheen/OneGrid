@@ -27,6 +27,7 @@ Tick what applies; strike through or explain anything that doesn't.
 **Template**
 
 - [ ] Rebuilt `azuredeploy.json` from `main.bicep` (`az bicep build --file planetary-computer-pro-poc/deploy/azure/main.bicep --outfile planetary-computer-pro-poc/deploy/azure/azuredeploy.json`), also after editing `scripts/onegrid-solution-provision.ps1`, which the template embeds
+- [ ] Ran `python planetary-computer-pro-poc/deploy/azure/tools/snapshots.py` and `python planetary-computer-pro-poc/deploy/azure/tools/check_dependencies.py`. A refactor must leave the snapshots unchanged; for an intended change, review the differences, then accept them with `snapshots.py --update` and explain them in the summary
 - [ ] Updated the portal form (`createUiDefinition.json`) for added, renamed or removed parameters, and `python planetary-computer-pro-poc/deploy/azure/tools/check_ui_definition.py` reports no errors
 - [ ] Updated parameter files and the generated deployment reference (`python docs/deploy/build_reference.py`)
 - [ ] Attached `az deployment group what-if` output for the changed template (run the **Validate infrastructure** workflow manually with a parameter file, or paste local output below)

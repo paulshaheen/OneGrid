@@ -1,0 +1,124 @@
+{
+  "predictedResources": [
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-ingest-identity",
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "name": "pcpro-ingest-identity",
+      "apiVersion": "2023-01-31",
+      "location": "westeurope"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Orbital/geoCatalogs/pcproypg5q33hxbt3e",
+      "type": "Microsoft.Orbital/geoCatalogs",
+      "name": "pcproypg5q33hxbt3e",
+      "apiVersion": "2026-04-15",
+      "location": "westeurope",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-ingest-identity": {}
+        }
+      },
+      "properties": {
+        "tier": "Basic"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e",
+      "type": "Microsoft.Storage/storageAccounts",
+      "name": "pcproypg5q33hxbt3e",
+      "apiVersion": "2023-05-01",
+      "location": "westeurope",
+      "sku": {
+        "name": "Standard_LRS"
+      },
+      "kind": "StorageV2",
+      "tags": {},
+      "properties": {
+        "allowBlobPublicAccess": false,
+        "minimumTlsVersion": "TLS1_2",
+        "supportsHttpsTrafficOnly": true,
+        "publicNetworkAccess": null
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e/blobServices/default",
+      "type": "Microsoft.Storage/storageAccounts/blobServices",
+      "name": "pcproypg5q33hxbt3e/default",
+      "apiVersion": "2023-05-01"
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e/blobServices/default/containers/sample-assets",
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "name": "pcproypg5q33hxbt3e/default/sample-assets",
+      "apiVersion": "2023-05-01",
+      "properties": {
+        "publicAccess": "None"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e/blobServices/default/containers/model-outputs",
+      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+      "name": "pcproypg5q33hxbt3e/default/model-outputs",
+      "apiVersion": "2023-05-01",
+      "properties": {
+        "publicAccess": "None"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e/providers/Microsoft.Authorization/roleAssignments/0120fee5-9a39-5a8a-bf47-051635ec472e",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "name": "0120fee5-9a39-5a8a-bf47-051635ec472e",
+      "apiVersion": "2022-04-01",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/2a2b9908-6ea1-4ae2-8e65-a410df84e7d1",
+        "principalId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-ingest-identity', '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.CognitiveServices/accounts/pcpro-oai-ypg5q33hxbt3e",
+      "type": "Microsoft.CognitiveServices/accounts",
+      "name": "pcpro-oai-ypg5q33hxbt3e",
+      "apiVersion": "2024-10-01",
+      "location": "westeurope",
+      "sku": {
+        "name": "S0"
+      },
+      "kind": "OpenAI",
+      "properties": {
+        "customSubDomainName": "pcpro-oai-ypg5q33hxbt3e",
+        "publicNetworkAccess": "Enabled"
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.CognitiveServices/accounts/pcpro-oai-ypg5q33hxbt3e/deployments/gpt-5-mini",
+      "type": "Microsoft.CognitiveServices/accounts/deployments",
+      "name": "pcpro-oai-ypg5q33hxbt3e/gpt-5-mini",
+      "apiVersion": "2024-10-01",
+      "sku": {
+        "name": "GlobalStandard",
+        "capacity": 10
+      },
+      "properties": {
+        "model": {
+          "format": "OpenAI",
+          "name": "gpt-5-mini",
+          "version": "2025-08-07"
+        },
+        "versionUpgradeOption": "NoAutoUpgrade"
+      }
+    },
+    {
+      "id": "[CONCAT('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.CognitiveServices/accounts/pcpro-oai-ypg5q33hxbt3e/providers/', concat('Microsoft.Authorization/roleAssignments/', guid('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.CognitiveServices/accounts/pcpro-oai-ypg5q33hxbt3e', deployer().objectId, '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd')))]",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "name": "[guid('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.CognitiveServices/accounts/pcpro-oai-ypg5q33hxbt3e', deployer().objectId, '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd')]",
+      "apiVersion": "2022-04-01",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/5e0bd9bd-7b93-4f28-af87-19fc36ad61bd",
+        "principalId": "[deployer().objectId]"
+      }
+    }
+  ],
+  "diagnostics": []
+}

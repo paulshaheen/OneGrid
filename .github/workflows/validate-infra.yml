@@ -113,6 +113,15 @@ jobs:
             --committed "$DEPLOY_DIR/azuredeploy.json" \
             --built "$RUNNER_TEMP/azuredeploy.built.json"
 
+      # Refactoring safety net. The snapshots record, per scenario, every resource the template
+      # predicts with its evaluated name and properties; a refactor must keep them. The ordering
+      # rules keep the provisioners independent of the capacity, the Aurora chain and the model.
+      - name: Check template snapshots
+        run: python "$DEPLOY_DIR/tools/snapshots.py" --bicep "$HOME/.azure/bin/bicep"
+
+      - name: Check deployment ordering rules
+        run: python "$DEPLOY_DIR/tools/check_dependencies.py"
+
       # The harness expands main.bicep with every component on for PSRule; building it here
       # catches renamed or removed parameters before PSRule coverage silently shrinks.
       - name: Build the PSRule test harness
