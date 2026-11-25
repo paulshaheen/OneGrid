@@ -204,7 +204,8 @@ class Bicep:
             elif m := re.match(r"var (\w+) = (.+)$", line):
                 self.vars[m.group(1)] = m.group(2).strip()
             elif m := re.match(r"module (\w+) '([^']+)' = (?:if \((.*)\) )?\{", line):
-                self.modules.append({"symbol": m.group(1), "path": m.group(2), "condition": (m.group(3) or "").strip()})
+                self.modules.append({"symbol": m.group(1), "path": m.group(2), "condition": (m.group(3) or "").strip(),
+                                     "position": (i, 0)})
             elif m := re.match(r"resource (\w+) '([^'@]+)@[^']*'( existing)? = (?:if \((.*)\) )?\{", line):
                 block = []
                 i += 1
@@ -217,7 +218,7 @@ class Bicep:
                 self.resources.append({
                     "symbol": m.group(1), "type": m.group(2), "existing": bool(m.group(3)),
                     "condition": (m.group(4) or "").strip(), "name": name.group(1).strip() if name else None,
-                    "parent": parent.group(1) if parent else None, "module": None,
+                    "parent": parent.group(1) if parent else None, "module": None, "position": (i, 0),
                 })
             i += 1
         if read_modules and path is not None:
@@ -227,10 +228,13 @@ class Bicep:
                 child = Bicep((path.parent / module["path"]).read_text(encoding="utf-8"), read_modules=False)
                 for name, value in child.vars.items():
                     self.vars.setdefault(name, value)
-                for r in child.resources:
+                for k, r in enumerate(child.resources, start=1):
                     r["module"] = module["symbol"]
                     r["condition"] = r["condition"] or module["condition"]
+                    # Declaration order: a module's resources sit where main.bicep calls the module.
+                    r["position"] = (module["position"][0], k)
                     self.resources.append(r)
+            self.resources.sort(key=lambda r: r["position"])
 
     def resolve(self, expr):
         """Readable pattern for a Bicep string expression."""
@@ -288,8 +292,10 @@ def template_resources():
     # Modules may look up a resource another module deploys (`existing`); index the real one.
     by_symbol = {r["symbol"]: r for r in bicep.resources if not r["existing"]}
     shown, skipped = [], []
-    # A module's `existing` lookups point at resources declared elsewhere; they aren't declarations.
-    declared = [r for r in bicep.resources if not (r["existing"] and r["module"])]
+    # `existing` lookups of resources that main.bicep or a module deploys aren't declarations of
+    # their own; lookups of anything else (the Microsoft Graph service principal) still count.
+    deployed = {r["symbol"] for r in bicep.resources if not r["existing"]}
+    declared = [r for r in bicep.resources if not (r["existing"] and r["symbol"] in deployed)]
     for r in declared:
         if (r["existing"] or r["type"] in SKIP_TYPES or r["type"].endswith(SKIP_SUFFIXES)
                 or r["type"].startswith(SKIP_PREFIXES) or r["name"] is None):

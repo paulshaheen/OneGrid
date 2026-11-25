@@ -349,46 +349,40 @@ var deployAppProvision = deployFabricPlaneEffective && deployOneGridApp
 // Core resource (optional): the Planetary Computer Pro GeoCatalog
 // ------------------------------------------------------------------------------------
 
-resource geoCatalog 'Microsoft.Orbital/geoCatalogs@2026-04-15' = if (deployGeoCatalog) {
-  name: effectiveGeoCatalogName
-  location: location
-  // Associate the ingestion managed identity so the managed-identity ingestion path
-  // (bring-your-own-data) works without a manual portal step.
-  identity: deploySampleStorage ? {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${ingestIdentity.id}': {}
-    }
-  } : null
-  properties: {
-    tier: geoCatalogTier
+module geoCatalogModule 'modules/geocatalog.bicep' = if (deployGeoCatalog) {
+  name: take('${deployment().name}-geocatalog', 64)
+  params: {
+    location: location
+    deploySampleStorage: deploySampleStorage
+    effectiveGeoCatalogName: effectiveGeoCatalogName
+    geoCatalogTier: geoCatalogTier
+    ingestIdentityName: ingestIdentityName
   }
+  dependsOn: [
+    sampleStorageModule
+  ]
 }
 
 // ------------------------------------------------------------------------------------
 // Optional: sample-data storage + user-assigned managed identity (BYO-data ingestion)
 // ------------------------------------------------------------------------------------
 
-resource ingestIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (deploySampleStorage) {
-  name: ingestIdentityName
-  location: location
-}
-
-resource sampleStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = if (deploySampleStorage) {
-  name: sampleStorageName
-  location: location
-  tags: storageExemptTags
-  sku: {
-    name: 'Standard_LRS'
-  }
-  kind: 'StorageV2'
-  properties: {
-    allowBlobPublicAccess: false
-    minimumTlsVersion: 'TLS1_2'
-    supportsHttpsTrafficOnly: true
-    // The web app mounts its package from this account over the public endpoint; set it
-    // explicitly when exempt so a redeploy restores it after a policy had turned it off.
-    publicNetworkAccess: exemptStorageFromPolicy ? 'Enabled' : null
+module sampleStorageModule 'modules/sample-storage.bicep' = if (deploySampleStorage) {
+  name: take('${deployment().name}-sample-storage', 64)
+  params: {
+    location: location
+    auroraChannelContainerName: auroraChannelContainerName
+    deployAuroraJob: deployAuroraJob
+    deployOneGridAppEffective: deployOneGridAppEffective
+    deploySampleStorage: deploySampleStorage
+    exemptStorageFromPolicy: exemptStorageFromPolicy
+    ingestIdentityName: ingestIdentityName
+    modelOutputsContainerName: modelOutputsContainerName
+    onegridAppPackageContainerName: onegridAppPackageContainerName
+    sampleContainerName: sampleContainerName
+    sampleStorageName: sampleStorageName
+    storageBlobDataReaderRoleId: storageBlobDataReaderRoleId
+    storageExemptTags: storageExemptTags
   }
 }
 
@@ -417,73 +411,23 @@ var scriptStorageSettings = deployScriptStorage ? {
   storageAccountKey: scriptStorage.listKeys().keys[0].value
 } : null
 
-resource sampleBlobService 'Microsoft.Storage/storageAccounts/blobServices@2023-05-01' = if (deploySampleStorage) {
-  parent: sampleStorage
-  name: 'default'
-}
-
-resource sampleContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (deploySampleStorage) {
-  parent: sampleBlobService
-  name: sampleContainerName
-  properties: {
-    publicAccess: 'None'
+module fabricIdentityModule 'modules/fabric-identity.bicep' = if (deployFabricPlaneEffective) {
+  name: take('${deployment().name}-fabric-identity', 64)
+  params: {
+    location: location
+    createFabricConnectionEffective: createFabricConnectionEffective
+    deployFabricPlaneEffective: deployFabricPlaneEffective
+    deployOneGridAppEffective: deployOneGridAppEffective
+    fabricPlaneIdentityName: fabricPlaneIdentityName
+    ownerRoleId: ownerRoleId
+    sampleStorageName: sampleStorageName
+    storageBlobDataContributorRoleId: storageBlobDataContributorRoleId
+    storageBlobDataReaderRoleId: storageBlobDataReaderRoleId
+    userAccessAdministratorRoleId: userAccessAdministratorRoleId
   }
-}
-
-// Private container that holds the prebuilt OneGrid web app package. The provisioner uploads
-// the zip here (keyless, via the Fabric-plane identity) and the web app mounts it read-only
-// via WEBSITE_RUN_FROM_PACKAGE under its own managed identity - the MSFT-recommended secure
-// external-package pattern (private blob + managed identity, no SAS, no public access).
-resource onegridAppPackageContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (deployOneGridAppEffective) {
-  parent: sampleBlobService
-  name: onegridAppPackageContainerName
-  properties: {
-    publicAccess: 'None'
-  }
-}
-
-// Destination container for the Aurora weather-forecast model outputs produced by the
-// storm-impact notebook.
-resource modelOutputsContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (deploySampleStorage) {
-  parent: sampleBlobService
-  name: modelOutputsContainerName
-  properties: {
-    publicAccess: 'None'
-  }
-}
-
-// Scratch container the Aurora endpoint streams initial conditions and predictions
-// through (the blob "channel"). Only needed when the scheduled forecast job is deployed.
-resource auroraChannelContainer 'Microsoft.Storage/storageAccounts/blobServices/containers@2023-05-01' = if (deployAuroraJob) {
-  parent: sampleBlobService
-  name: auroraChannelContainerName
-  properties: {
-    publicAccess: 'None'
-  }
-}
-
-// Grant the ingestion identity read access to the sample container so a GeoCatalog
-// managed-identity ingestion source can read the assets.
-resource blobReaderAssignment 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deploySampleStorage) {
-  name: guid(sampleStorage.id, ingestIdentityName, storageBlobDataReaderRoleId)
-  scope: sampleStorage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataReaderRoleId)
-    principalId: deploySampleStorage ? ingestIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// ------------------------------------------------------------------------------------
-// Optional: OneGrid Fabric-plane identity + read grant (additive seam)
-// A user-assigned managed identity for the OneGrid Fabric plane, granted Storage Blob
-// Data Reader on the sample storage account so the OneLake shortcut to the model-outputs
-// container (and anything reading Aurora's hazard geometry) resolves under a real
-// identity. PCP's own resources are unchanged; this only ADDS an identity + a read role.
-// ------------------------------------------------------------------------------------
-resource fabricPlaneIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (deployFabricPlaneEffective) {
-  name: fabricPlaneIdentityName
-  location: location
+  dependsOn: [
+    sampleStorageModule
+  ]
 }
 
 // Optional: Microsoft Graph Application.ReadWrite.OwnedBy for the deployment identity, so the
@@ -496,152 +440,82 @@ resource provisionerGraphRole 'Microsoft.Graph/appRoleAssignedTo@v1.0' = if (gra
   appRoleId: '18a4783c-866b-4cc7-a460-3d5e5662c884' // Application.ReadWrite.OwnedBy
   principalId: fabricPlaneIdentity.properties.principalId
   resourceId: graphServicePrincipal.id
+  dependsOn: [
+    fabricIdentityModule
+  ]
 }
 
-// Optional: provision a Fabric capacity so the deployment doesn't require a pre-existing
-// one. The in-template Fabric-plane identity is registered as a capacity admin so the
-// headless provisioner can create the workspace and assign it to this capacity. An
-// F-SKU is billed hourly until paused/deleted; ARM cannot create a free Trial capacity.
-resource fabricCapacity 'Microsoft.Fabric/capacities@2023-11-01' = if (createFabricCapacityEffective) {
+module fabricCapacityModule 'modules/fabric-capacity.bicep' = if (createFabricCapacityEffective) {
+  name: take('${deployment().name}-fabric-capacity', 64)
+  params: {
+    location: location
+    fabricCapacityAdmin: fabricCapacityAdmin
+    fabricCapacityName: fabricCapacityName
+    fabricCapacitySku: fabricCapacitySku
+    fabricPlaneIdentityName: fabricPlaneIdentityName
+  }
+  dependsOn: [
+    fabricIdentityModule
+  ]
+}
+
+module webAppModule 'modules/web-app.bicep' = if (deployOneGridAppEffective) {
+  name: take('${deployment().name}-web-app', 64)
+  params: {
+    location: location
+    chatAgentAppName: chatAgentAppName
+    chatAgentAppServiceSku: chatAgentAppServiceSku
+    chatAgentPlanName: chatAgentPlanName
+    deployOneGridAppEffective: deployOneGridAppEffective
+    oneGridAppPackageUrl: oneGridAppPackageUrl
+    oneGridModules: oneGridModules
+    sampleStorageName: sampleStorageName
+    storageBlobDataContributorRoleId: storageBlobDataContributorRoleId
+  }
+  dependsOn: [
+    sampleStorageModule
+  ]
+}
+
+// ------------------------------------------------------------------------------------
+// Resources the modules deploy, looked up by name for the outputs, the provisioner settings
+// and the cross-module role assignments below. A lookup adds no dependency, so everything
+// that uses one also lists the module that deploys it in dependsOn.
+// ------------------------------------------------------------------------------------
+resource geoCatalog 'Microsoft.Orbital/geoCatalogs@2026-04-15' existing = {
+  name: effectiveGeoCatalogName
+}
+
+resource ingestIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: ingestIdentityName
+}
+
+resource sampleStorage 'Microsoft.Storage/storageAccounts@2023-05-01' existing = {
+  name: sampleStorageName
+}
+
+resource fabricPlaneIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: fabricPlaneIdentityName
+}
+
+resource fabricCapacity 'Microsoft.Fabric/capacities@2023-11-01' existing = {
   name: fabricCapacityName
-  location: location
-  sku: {
-    name: fabricCapacitySku
-    tier: 'Fabric'
-  }
-  properties: {
-    administration: {
-      members: concat(
-        [ fabricPlaneIdentity.properties.principalId ],
-        empty(fabricCapacityAdmin) ? [] : [ fabricCapacityAdmin ]
-      )
-    }
-  }
 }
 
-resource fabricPlaneBlobReaderRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployFabricPlaneEffective) {
-  name: guid(sampleStorage.id, fabricPlaneIdentityName, storageBlobDataReaderRoleId)
-  scope: sampleStorage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataReaderRoleId)
-    principalId: deployFabricPlaneEffective ? fabricPlaneIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// When the provisioner creates the storage connection via workspace identity, it must
-// grant that workspace-identity service principal Storage Blob Data Reader at deploy time.
-// Assigning a data-plane role requires roleAssignments/write, so give the Fabric-plane
-// identity User Access Administrator scoped to the sample storage account only.
-resource fabricPlaneStorageUaaRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (createFabricConnectionEffective) {
-  name: guid(sampleStorage.id, fabricPlaneIdentityName, userAccessAdministratorRoleId)
-  scope: sampleStorage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', userAccessAdministratorRoleId)
-    principalId: createFabricConnectionEffective ? fabricPlaneIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// The provisioner uploads the prebuilt web app package into the private storage account
-// keylessly (az storage blob upload --auth-mode login), which is a DATA-plane write. Owner
-// on the RG does not grant blob data actions, so give the Fabric-plane identity Storage Blob
-// Data Contributor scoped to the sample storage account only.
-resource fabricPlaneBlobContributorRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployOneGridAppEffective) {
-  name: guid(sampleStorage.id, fabricPlaneIdentityName, storageBlobDataContributorRoleId)
-  scope: sampleStorage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributorRoleId)
-    principalId: deployOneGridAppEffective ? fabricPlaneIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// When the OneGrid web app is included, the provisioner also creates the Foundry account
-// IN THIS RESOURCE GROUP, publishes the chat/report web app and assigns data-plane roles to
-// the app's identity. That requires resource-creation AND role-assignment rights, so the
-// Fabric-plane identity is granted Owner scoped to this resource group only.
-resource fabricPlaneRgOwner 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployOneGridAppEffective) {
-  name: guid(resourceGroup().id, fabricPlaneIdentityName, ownerRoleId)
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', ownerRoleId)
-    principalId: deployOneGridAppEffective ? fabricPlaneIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// The OneGrid chat/report web app is declared here as first-class ARM resources (App Service
-// on Linux/Node) rather than being created imperatively inside the provisioner. Declaring the
-// plan + site + its managed identity means ARM owns their lifecycle (a failure surfaces on the
-// deployment instead of being silently swallowed by a script phase), and the app's identity
-// exists minutes before the provisioner issues Fabric/Kusto/PBI grants \u2014 which avoids the
-// "All provided principals must be existing" propagation errors. The provisioner's chatagent
-// phase then only publishes the prebuilt package and patches the Fabric-derived app settings it
-// computes at run time.
-resource chatAgentPlan 'Microsoft.Web/serverfarms@2023-12-01' = if (deployOneGridAppEffective) {
-  name: chatAgentPlanName
-  location: location
-  kind: 'linux'
-  sku: {
-    name: chatAgentAppServiceSku
-  }
-  properties: {
-    reserved: true
-  }
-}
-
-resource chatAgentSite 'Microsoft.Web/sites@2023-12-01' = if (deployOneGridAppEffective) {
+resource chatAgentSite 'Microsoft.Web/sites@2023-12-01' existing = {
   name: chatAgentAppName
-  location: location
-  kind: 'app,linux'
-  identity: {
-    type: 'SystemAssigned'
-  }
-  properties: {
-    serverFarmId: chatAgentPlan.id
-    httpsOnly: true
-    siteConfig: {
-      linuxFxVersion: 'NODE|22-lts'
-      appCommandLine: 'node report-app/server/index.js'
-      webSocketsEnabled: true
-      alwaysOn: true
-      minTlsVersion: '1.2'
-      ftpsState: 'Disabled'
-      // Static settings only; the Fabric-derived env (endpoints, dataset/agent ids) is merged
-      // in later by the provisioner via `az webapp config appsettings set` (which preserves
-      // these). WEBSITE_RUN_FROM_PACKAGE mounts a prebuilt, self-contained zip read-only as
-      // wwwroot - NO server-side build (no Oryx), so the empty-wwwroot/build-failure class of
-      // bugs cannot occur. The site is BORN pointing at the public release asset (which always
-      // exists), so it can never be bricked by a not-yet-populated private blob. The provisioner
-      // then re-hosts the zip into this deployment's PRIVATE storage account and UPGRADES this
-      // setting to the blob URL (fetched via the app's managed identity, Storage Blob Data Reader
-      // granted below - no SAS) only AFTER a verified, non-empty upload. If the re-host never runs
-      // or fails, the app keeps serving from the public URL instead of 404ing on an empty blob.
-      appSettings: [
-        { name: 'WEBSITE_RUN_FROM_PACKAGE', value: oneGridAppPackageUrl }
-        { name: 'WEBSITE_NODE_DEFAULT_VERSION', value: '~22' }
-        { name: 'REPORT_PORT', value: '8080' }
-        { name: 'WEBSITES_PORT', value: '8080' }
-        { name: 'ONEGRID_MODULES', value: empty(oneGridModules) ? 'none' : join(oneGridModules, ',') }
-      ]
-    }
-  }
 }
 
-// Fabric-independent data-plane grants for the web app identity, declared here so they are in
-// place (and propagated) before the provisioner runs. Foundry/Cognitive grants stay in the
-// provisioner because the Foundry account may be created there (created-vs-reused).
-// Contributor (not just Reader): the Asset Management page's upload feature
-// (server.ts uploadAsset) writes new blobs to sample-assets using this same
-// identity - Reader-only made every upload 403.
-resource chatAgentStorageContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployOneGridAppEffective) {
-  name: guid(deployOneGridAppEffective ? sampleStorage.id : resourceGroup().id, chatAgentAppName, storageBlobDataContributorRoleId)
-  scope: sampleStorage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributorRoleId)
-    principalId: deployOneGridAppEffective ? chatAgentSite.identity.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
+resource openAi 'Microsoft.CognitiveServices/accounts@2024-10-01' existing = {
+  name: openAiName
+}
+
+resource auroraJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' existing = {
+  name: auroraJobIdentityName
+}
+
+resource auroraJob 'Microsoft.App/jobs@2024-03-01' existing = {
+  name: auroraJobName
 }
 
 resource chatAgentGeoCatalogAdmin 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployOneGridAppEffective && deployGeoCatalog) {
@@ -652,6 +526,10 @@ resource chatAgentGeoCatalogAdmin 'Microsoft.Authorization/roleAssignments@2022-
     principalId: deployOneGridAppEffective ? chatAgentSite.identity.principalId : ''
     principalType: 'ServicePrincipal'
   }
+  dependsOn: [
+    geoCatalogModule
+    webAppModule
+  ]
 }
 
 // Lets the app's "Run Aurora forecast now" button start the scheduled Container Apps Job
@@ -666,6 +544,10 @@ resource chatAgentAuroraJobOperator 'Microsoft.Authorization/roleAssignments@202
     principalId: deployOneGridAppEffective ? chatAgentSite.identity.principalId : ''
     principalType: 'ServicePrincipal'
   }
+  dependsOn: [
+    auroraJobModule
+    webAppModule
+  ]
 }
 
 // In-template provisioning of the whole OneGrid solution. Fabric workspaces/lakehouses/
@@ -763,12 +645,15 @@ resource appProvisionScript 'Microsoft.Resources/deploymentScripts@2023-08-01' =
     ])
     scriptContent: loadTextContent('scripts/onegrid-solution-provision.ps1')
   }
+  // The identity and its grants, storage and its containers, the web app, and the services
+  // the scripts' settings read. Not the Fabric capacity, the Aurora chain or the model
+  // deployment (tools/check_dependencies.py).
   dependsOn: [
-    fabricPlaneBlobReaderRole
-    fabricPlaneRgOwner
-    fabricPlaneStorageUaaRole
-    modelOutputsContainer
-    chatAgentSite
+    fabricIdentityModule
+    sampleStorageModule
+    webAppModule
+    geoCatalogModule
+    foundryAccountModule
     provisionerGraphRole
   ]
 }
@@ -808,11 +693,12 @@ resource fabricPlaneScript 'Microsoft.Resources/deploymentScripts@2023-08-01' = 
     scriptContent: loadTextContent('scripts/onegrid-solution-provision.ps1')
   }
   dependsOn: [
-    fabricPlaneBlobReaderRole
-    fabricPlaneRgOwner
-    fabricPlaneStorageUaaRole
-    modelOutputsContainer
-    chatAgentSite
+    fabricIdentityModule
+    sampleStorageModule
+    webAppModule
+    geoCatalogModule
+    foundryAccountModule
+    fabricCapacityModule
     provisionerGraphRole
     ...(deployAppProvision ? [ appProvisionScript ] : [])
   ]
@@ -822,44 +708,27 @@ resource fabricPlaneScript 'Microsoft.Resources/deploymentScripts@2023-08-01' = 
 // Optional: Microsoft Foundry — agentic / reasoning GeoAI scenarios
 // ------------------------------------------------------------------------------------
 
-resource openAi 'Microsoft.CognitiveServices/accounts@2024-10-01' = if (deployAiAgent) {
-  name: openAiName
-  location: location
-  kind: 'OpenAI'
-  sku: {
-    name: 'S0'
-  }
-  properties: {
-    customSubDomainName: openAiName
-    publicNetworkAccess: 'Enabled'
+module foundryAccountModule 'modules/foundry-account.bicep' = if (deployAiAgent) {
+  name: take('${deployment().name}-foundry-account', 64)
+  params: {
+    location: location
+    openAiName: openAiName
   }
 }
-
-resource openAiDeployment 'Microsoft.CognitiveServices/accounts/deployments@2024-10-01' = if (deployAiAgent) {
-  parent: openAi
-  name: openAiDeploymentName
-  sku: {
-    name: openAiSkuName
-    capacity: openAiCapacity
+module foundryModelModule 'modules/foundry-model.bicep' = if (deployAiAgent) {
+  name: take('${deployment().name}-foundry-model', 64)
+  params: {
+    cognitiveServicesOpenAiUserRoleId: cognitiveServicesOpenAiUserRoleId
+    openAiCapacity: openAiCapacity
+    openAiDeploymentName: openAiDeploymentName
+    openAiModelName: openAiModelName
+    openAiModelVersion: openAiModelVersion
+    openAiName: openAiName
+    openAiSkuName: openAiSkuName
   }
-  properties: {
-    model: {
-      format: 'OpenAI'
-      name: openAiModelName
-      version: openAiModelVersion
-    }
-    versionUpgradeOption: 'NoAutoUpgrade'
-  }
-}
-
-// Grant the interactive deployer the same role so they can call Foundry with their sign-in.
-resource openAiDeployerRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployAiAgent) {
-  name: guid(openAi.id, deployer().objectId, cognitiveServicesOpenAiUserRoleId)
-  scope: openAi
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', cognitiveServicesOpenAiUserRoleId)
-    principalId: deployer().objectId
-  }
+  dependsOn: [
+    foundryAccountModule
+  ]
 }
 
 // ------------------------------------------------------------------------------------
@@ -869,309 +738,69 @@ resource openAiDeployerRole 'Microsoft.Authorization/roleAssignments@2022-04-01'
 // accepted marketplace terms).
 // ------------------------------------------------------------------------------------
 
-resource amlStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = if (deployAuroraModel) {
-  name: amlStorageName
-  location: location
-  sku: {
-    name: 'Standard_LRS'
-  }
-  kind: 'StorageV2'
-  properties: {
-    allowBlobPublicAccess: false
-    minimumTlsVersion: 'TLS1_2'
-    supportsHttpsTrafficOnly: true
+module auroraWorkspaceModule 'modules/aurora-workspace.bicep' = if (deployAuroraModel) {
+  name: take('${deployment().name}-aurora-workspace', 64)
+  params: {
+    location: location
+    amlApplicationInsightsName: amlApplicationInsightsName
+    amlKeyVaultName: amlKeyVaultName
+    amlStorageName: amlStorageName
+    amlWorkspaceName: amlWorkspaceName
+    auroraEndpointName: auroraEndpointName
   }
 }
-
-resource amlKeyVault 'Microsoft.KeyVault/vaults@2023-07-01' = if (deployAuroraModel) {
-  name: amlKeyVaultName
-  location: location
-  properties: {
-    tenantId: subscription().tenantId
-    sku: {
-      family: 'A'
-      name: 'standard'
-    }
-    enableRbacAuthorization: true
-    enableSoftDelete: true
-    accessPolicies: []
-  }
-}
-
-resource amlApplicationInsights 'Microsoft.Insights/components@2020-02-02' = if (deployAuroraModel) {
-  name: amlApplicationInsightsName
-  location: location
-  kind: 'web'
-  properties: {
-    Application_Type: 'web'
-  }
-}
-
-resource amlWorkspace 'Microsoft.MachineLearningServices/workspaces@2023-10-01' = if (deployAuroraModel) {
-  name: amlWorkspaceName
-  location: location
-  identity: {
-    type: 'SystemAssigned'
-  }
-  properties: {
-    friendlyName: amlWorkspaceName
-    applicationInsights: amlApplicationInsights.id
-    storageAccount: amlStorage.id
-    keyVault: amlKeyVault.id
-  }
-}
-
-resource auroraEndpoint 'Microsoft.MachineLearningServices/workspaces/onlineEndpoints@2023-10-01' = if (deployAuroraModel) {
-  parent: amlWorkspace
-  name: auroraEndpointName
-  location: location
-  identity: {
-    type: 'SystemAssigned'
-  }
-  properties: {
-    authMode: 'AADToken'
-  }
-}
-
-resource auroraDeployment 'Microsoft.MachineLearningServices/workspaces/onlineEndpoints/deployments@2023-10-01' = if (deployAuroraDeployment) {
-  parent: auroraEndpoint
-  name: auroraDeploymentName
-  location: location
-  sku: {
-    name: 'Default'
-    capacity: 1
-  }
-  properties: {
-    endpointComputeType: 'Managed'
-    model: effectiveAuroraModelAssetId
-    instanceType: auroraInstanceType
-  }
-}
-
-// ------------------------------------------------------------------------------------
-// Optional: scheduled Aurora forecast job on an Azure Container Apps Job. This is the
-// production "make it live" trigger — a light CPU job that runs the pipeline
-// (build initial conditions → call the Aurora GPU endpoint → track → publish
-// weather-events.json) on the ECMWF cycle cadence. The GPU stays in the standing Foundry
-// endpoint (as the Aurora Foundry docs assume); this job is just the scheduled client.
-// It authenticates to the endpoint and storage with its own managed identity (no keys).
-// ------------------------------------------------------------------------------------
-resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = if (deployAuroraJob) {
-  name: logAnalyticsName
-  location: location
-  properties: {
-    sku: {
-      name: 'PerGB2018'
-    }
-    retentionInDays: 30
-  }
-}
-
-resource containerAppsEnv 'Microsoft.App/managedEnvironments@2024-03-01' = if (deployAuroraJob) {
-  name: containerAppsEnvName
-  location: location
-  properties: {
-    appLogsConfiguration: {
-      destination: 'log-analytics'
-      logAnalyticsConfiguration: {
-        customerId: deployAuroraJob ? logAnalytics.properties.customerId : ''
-        sharedKey: deployAuroraJob ? logAnalytics.listKeys().primarySharedKey : ''
-      }
-    }
-  }
-}
-
-resource auroraJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = if (deployAuroraJob) {
-  name: auroraJobIdentityName
-  location: location
-}
-
-// Dedicated registry for the pipeline image so each deployment is self-contained (no
-// shared/external ACR). The auroraImageBuild deployment script builds the image into it.
-resource auroraAcr 'Microsoft.ContainerRegistry/registries@2023-11-01-preview' = if (deployAuroraJob && empty(auroraJobImage)) {
-  name: auroraAcrName
-  location: location
-  sku: {
-    name: 'Basic'
-  }
-  properties: {
-    adminUserEnabled: false
-  }
-}
-
-// Let the job pull its image from the auto-provisioned registry with its managed identity.
-resource auroraJobAcrPull 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployAuroraJob && empty(auroraJobImage)) {
-  name: guid(auroraAcr.id, auroraJobIdentityName, acrPullRoleId)
-  scope: auroraAcr
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrPullRoleId)
-    principalId: deployAuroraJob ? auroraJobIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// Give the same identity Contributor on the registry so the in-template build step can
-// queue an ACR Task (az acr build). Scoped to the registry only.
-resource auroraJobAcrContributor 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (buildAuroraImage) {
-  name: guid(auroraAcr.id, auroraJobIdentityName, acrContributorRoleId)
-  scope: auroraAcr
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', acrContributorRoleId)
-    principalId: deployAuroraJob ? auroraJobIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// Build the pipeline image INTO the auto-provisioned registry before the job is created.
-// Container Apps validates the image manifest at create time, so an empty registry makes
-// the job fail with MANIFEST_UNKNOWN. This server-side ACR Task build (az acr build) makes
-// the one-click deploy self-contained — no manual post-deploy `az acr build`.
-resource auroraImageBuild 'Microsoft.Resources/deploymentScripts@2023-08-01' = if (buildAuroraImage) {
-  name: '${namePrefix}-aurora-image-build'
-  location: location
-  kind: 'AzureCLI'
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${auroraJobIdentity.id}': {}
-    }
-  }
-  properties: {
-    azCliVersion: '2.62.0'
-    retentionInterval: 'P1D'
-    timeout: 'PT45M'
-    cleanupPreference: 'OnSuccess'
-    storageAccountSettings: scriptStorageSettings
-    environmentVariables: [
-      { name: 'ONEGRID_REPO', value: oneGridRepoUrl }
-      { name: 'ONEGRID_REF', value: oneGridRef }
-      { name: 'ACR_NAME', value: auroraAcrName }
-      { name: 'IMAGE_TAG', value: auroraJobImageTag }
-      { name: 'IDENTITY_CLIENT_ID', value: buildAuroraImage ? auroraJobIdentity.properties.clientId : '' }
-      { name: 'SUBSCRIPTION_ID', value: subscription().subscriptionId }
-    ]
-    // Fetches oneGridRef with init + fetch rather than `clone --branch`, so a branch, a tag
-    // or a full commit SHA all work.
-    // Single-quoted string with explicit \n escapes so the compiled scriptContent is pure
-    // LF. A multi-line ''' literal on a CRLF-saved file bakes in \r, which breaks bash in
-    // the Linux container (e.g. "set: pipefail\r: invalid option name").
-    scriptContent: 'set -euo pipefail\necho "az login --identity ($IDENTITY_CLIENT_ID)"\naz login --identity --username "$IDENTITY_CLIENT_ID" --allow-no-subscriptions -o none\naz account set --subscription "$SUBSCRIPTION_ID" -o none 2>/dev/null || true\nif ! command -v git >/dev/null 2>&1; then (apk add --no-cache git 2>/dev/null) || (apt-get update -y && apt-get install -y git); fi\nrm -rf /tmp/src\necho "fetching $ONEGRID_REPO ($ONEGRID_REF)"\ngit init -q /tmp/src\ngit -C /tmp/src remote add origin "$ONEGRID_REPO"\ngit -C /tmp/src fetch -q --depth 1 origin "$ONEGRID_REF"\ngit -C /tmp/src checkout -q FETCH_HEAD\ncd /tmp/src/planetary-computer-pro-poc\necho "building aurora-pipeline:$IMAGE_TAG into $ACR_NAME (ACR Task)"\naz acr build -r "$ACR_NAME" -t "aurora-pipeline:$IMAGE_TAG" aurora\necho "done"\n'
+module auroraModelModule 'modules/aurora-model.bicep' = if (deployAuroraDeployment) {
+  name: take('${deployment().name}-aurora-model', 64)
+  params: {
+    location: location
+    amlWorkspaceName: amlWorkspaceName
+    auroraDeploymentName: auroraDeploymentName
+    auroraEndpointName: auroraEndpointName
+    auroraInstanceType: auroraInstanceType
+    effectiveAuroraModelAssetId: effectiveAuroraModelAssetId
   }
   dependsOn: [
-    auroraJobAcrContributor
+    auroraWorkspaceModule
   ]
 }
-
-// The job writes its scratch channel SAS and the published weather-events.json to the
-// sample storage account, so it needs Storage Blob Data Contributor there.
-resource auroraJobBlobRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployAuroraJob) {
-  name: guid(sampleStorage.id, auroraJobIdentityName, storageBlobDataContributorRoleId)
-  scope: sampleStorage
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', storageBlobDataContributorRoleId)
-    principalId: deployAuroraJob ? auroraJobIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-// The job invokes the Aurora online endpoint and mints its AAD token via managed
-// identity, so it needs AzureML Data Scientist on the workspace (same as the web app).
-resource auroraJobMlRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = if (deployAuroraJob) {
-  name: guid(amlWorkspace.id, auroraJobIdentityName, azureMLDataScientistRoleId)
-  scope: amlWorkspace
-  properties: {
-    roleDefinitionId: subscriptionResourceId('Microsoft.Authorization/roleDefinitions', azureMLDataScientistRoleId)
-    principalId: deployAuroraJob ? auroraJobIdentity.properties.principalId : ''
-    principalType: 'ServicePrincipal'
-  }
-}
-
-resource auroraJob 'Microsoft.App/jobs@2024-03-01' = if (deployAuroraJob) {
-  name: auroraJobName
-  location: location
-  identity: {
-    type: 'UserAssigned'
-    userAssignedIdentities: {
-      '${auroraJobIdentity.id}': {}
-    }
-  }
-  properties: {
-    environmentId: containerAppsEnv.id
-    configuration: {
-      triggerType: 'Schedule'
-      replicaTimeout: 3600
-      replicaRetryLimit: 1
-      scheduleTriggerConfig: {
-        cronExpression: auroraJobCron
-        parallelism: 1
-        replicaCompletionCount: 1
-      }
-      registries: auroraJobUsesAcr ? [
-        {
-          server: auroraJobRegistryServer
-          identity: auroraJobIdentity.id
-        }
-      ] : []
-    }
-    template: {
-      containers: [
-        {
-          name: 'aurora-pipeline'
-          image: auroraJobImageRef
-          resources: {
-            // Consumption Container Apps cap at cpu 2.0 / memory 4.0Gi; the heavy compute
-            // runs on the GPU Foundry endpoint, the job just orchestrates the pipeline.
-            cpu: json('2.0')
-            memory: '4Gi'
-          }
-          env: [
-            // Selects the job's user-assigned identity for DefaultAzureCredential.
-            {
-              name: 'AZURE_CLIENT_ID'
-              value: deployAuroraJob ? auroraJobIdentity.properties.clientId : ''
-            }
-            {
-              name: 'AURORA_ENDPOINT'
-              value: deployAuroraModel ? auroraEndpoint.properties.scoringUri : ''
-            }
-            // Public, real-time NOAA GFS initial conditions (no credentials). With no
-            // ANALYSIS_TIME set, the pipeline targets the latest available synoptic cycle.
-            {
-              name: 'INITIAL_CONDITION_SOURCE'
-              value: 'gfs'
-            }
-            {
-              name: 'AURORA_NUM_STEPS'
-              value: '20'
-            }
-            {
-              name: 'DETECTION_BBOX'
-              value: '-160,7,-55,62'
-            }
-            {
-              name: 'AURORA_BLOB_ACCOUNT_URL'
-              value: deploySampleStorage ? sampleStorage.properties.primaryEndpoints.blob : ''
-            }
-            {
-              name: 'AURORA_BLOB_CONTAINER'
-              value: auroraChannelContainerName
-            }
-            {
-              name: 'OUTPUT_CONTAINER_URL'
-              value: deploySampleStorage ? '${sampleStorage.properties.primaryEndpoints.blob}${modelOutputsContainerName}' : ''
-            }
-            {
-              name: 'OUTPUT_BLOB_NAME'
-              value: 'weather-events.json'
-            }
-          ]
-        }
-      ]
-    }
+module auroraJobModule 'modules/aurora-job.bicep' = if (deployAuroraJob) {
+  name: take('${deployment().name}-aurora-job', 64)
+  params: {
+    location: location
+    acrContributorRoleId: acrContributorRoleId
+    acrPullRoleId: acrPullRoleId
+    amlWorkspaceName: amlWorkspaceName
+    auroraAcrName: auroraAcrName
+    auroraChannelContainerName: auroraChannelContainerName
+    auroraEndpointName: auroraEndpointName
+    auroraJobCron: auroraJobCron
+    auroraJobIdentityName: auroraJobIdentityName
+    auroraJobImage: auroraJobImage
+    auroraJobImageRef: auroraJobImageRef
+    auroraJobImageTag: auroraJobImageTag
+    auroraJobName: auroraJobName
+    auroraJobRegistryServer: auroraJobRegistryServer
+    auroraJobUsesAcr: auroraJobUsesAcr
+    azureMLDataScientistRoleId: azureMLDataScientistRoleId
+    buildAuroraImage: buildAuroraImage
+    containerAppsEnvName: containerAppsEnvName
+    deployAuroraJob: deployAuroraJob
+    deployAuroraModel: deployAuroraModel
+    deploySampleStorage: deploySampleStorage
+    deployScriptStorage: deployScriptStorage
+    logAnalyticsName: logAnalyticsName
+    modelOutputsContainerName: modelOutputsContainerName
+    namePrefix: namePrefix
+    oneGridRef: oneGridRef
+    oneGridRepoUrl: oneGridRepoUrl
+    sampleStorageName: sampleStorageName
+    scriptStorageName: scriptStorageName
+    storageBlobDataContributorRoleId: storageBlobDataContributorRoleId
   }
   dependsOn: [
-    // Ensure the image manifest exists in the registry before Container Apps validates it.
-    auroraImageBuild
+    auroraWorkspaceModule
+    sampleStorageModule
+    scriptStorage
   ]
 }
 

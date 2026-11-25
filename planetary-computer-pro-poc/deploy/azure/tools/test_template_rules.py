@@ -151,23 +151,34 @@ class OrderingRuleTests(unittest.TestCase):
     def test_committed_template_satisfies_every_rule(self):
         self.assertEqual(deps.check(TEMPLATE), [])
 
+    # The mutations below edit the module-level ordering in main.bicep's compiled form.
     def test_app_provisioner_waiting_for_the_capacity_fails(self):
         template = copy.deepcopy(TEMPLATE)
-        template["resources"]["appProvisionScript"]["dependsOn"].append("fabricCapacity")
+        template["resources"]["appProvisionScript"]["dependsOn"].append("fabricCapacityModule")
         failures = deps.check(template)
         self.assertTrue(any("app provisioner" in f and "capacities" in f for f in failures), failures)
 
     def test_job_waiting_for_the_gpu_deployment_fails(self):
         template = copy.deepcopy(TEMPLATE)
-        template["resources"]["auroraJob"]["dependsOn"].append("auroraDeployment")
+        template["resources"]["auroraJobModule"]["dependsOn"].append("auroraModelModule")
         failures = deps.check(template)
         self.assertTrue(any("forecast job" in f for f in failures), failures)
 
+    def test_web_app_waiting_for_the_geocatalog_fails(self):
+        template = copy.deepcopy(TEMPLATE)
+        template["resources"]["webAppModule"]["dependsOn"].append("geoCatalogModule")
+        failures = deps.check(template)
+        self.assertTrue(any("web app" in f and "geoCatalogs" in f for f in failures), failures)
+
     def test_lost_dependency_fails(self):
         template = copy.deepcopy(TEMPLATE)
-        template["resources"]["geoCatalog"]["dependsOn"] = []
+        template["resources"]["geoCatalogModule"]["dependsOn"] = []
         failures = deps.check(template)
         self.assertTrue(any("ingest identity" in f for f in failures), failures)
+
+    def test_main_template_is_split_into_modules(self):
+        modules = [k for k, r in TEMPLATE["resources"].items() if r.get("type") == deps.DEPLOYMENTS]
+        self.assertEqual(len(modules), 10, modules)
 
 
 MAIN_FIXTURE = """param location string

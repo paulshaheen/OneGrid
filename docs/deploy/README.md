@@ -84,6 +84,33 @@ These scenarios are about what one stamp contains. The architecture scenarios in
 [multiregion recovery](../architecture/multiregion.md), add platform networking, controls,
 and recovery around a stamp through your own infrastructure as code.
 
+## Template structure
+
+`main.bicep` is the entry point. It declares every parameter, computes every resource name,
+and holds the outputs, the two provisioner deployment scripts, and the role assignments that
+cross components. The resources themselves are in modules under
+[`modules/`](../../planetary-computer-pro-poc/deploy/azure/modules/), one per component:
+
+| Module | Deploys | Deployed when |
+| --- | --- | --- |
+| `sample-storage` | Sample storage account and containers, the ingestion identity and its read role | `deploySampleStorage` |
+| `geocatalog` | The GeoCatalog | `deployGeoCatalog` |
+| `foundry-account` | The Microsoft Foundry account | `deployAiAgent` |
+| `foundry-model` | The model deployment and the deployer's inference role | `deployAiAgent` |
+| `aurora-workspace` | The Azure Machine Learning workspace, its storage, Key Vault and Application Insights, and the Aurora endpoint | `deployAuroraModel` |
+| `aurora-model` | The Aurora GPU deployment | A model asset is set |
+| `aurora-job` | Log Analytics, the Container Apps environment and job, the job identity, the pipeline registry, and the image build | `deployAuroraSchedule` with the model and storage |
+| `fabric-identity` | The Fabric-plane identity and its roles | `deployFabricPlane` with storage |
+| `fabric-capacity` | A new Fabric capacity | `createFabricCapacity` |
+| `web-app` | The App Service plan, the web app, and its storage role | `deployOneGridApp` with the Fabric plane |
+
+The modules are split so that slow or quota-bound resources don't hold up anything else. The
+provisioners never wait for the Fabric capacity's creation (only the Fabric plane uses it), the
+Aurora chain, or the model deployment. The forecast job waits for the Aurora endpoint but not
+the GPU deployment. CI checks these ordering rules, and the
+[template snapshots](../../planetary-computer-pro-poc/deploy/azure/tools/snapshots/) confirm
+that a change to the template's structure deploys the same resources with the same names.
+
 ## Next steps
 
 - [Get started with a OneGrid deployment](getting-started.md)

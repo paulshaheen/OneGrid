@@ -6,7 +6,7 @@
     "_generator": {
       "name": "bicep",
       "version": "0.41.2.15936",
-      "templateHash": "7650769598889672381"
+      "templateHash": "12272827202481792424"
     }
   },
   "parameters": {
@@ -448,45 +448,6 @@
     }
   },
   "resources": {
-    "geoCatalog": {
-      "condition": "[parameters('deployGeoCatalog')]",
-      "type": "Microsoft.Orbital/geoCatalogs",
-      "apiVersion": "2026-04-15",
-      "name": "[variables('effectiveGeoCatalogName')]",
-      "location": "[parameters('location')]",
-      "identity": "[if(parameters('deploySampleStorage'), createObject('type', 'UserAssigned', 'userAssignedIdentities', createObject(format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('ingestIdentityName'))), createObject())), null())]",
-      "properties": {
-        "tier": "[parameters('geoCatalogTier')]"
-      },
-      "dependsOn": [
-        "ingestIdentity"
-      ]
-    },
-    "ingestIdentity": {
-      "condition": "[parameters('deploySampleStorage')]",
-      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
-      "apiVersion": "2023-01-31",
-      "name": "[variables('ingestIdentityName')]",
-      "location": "[parameters('location')]"
-    },
-    "sampleStorage": {
-      "condition": "[parameters('deploySampleStorage')]",
-      "type": "Microsoft.Storage/storageAccounts",
-      "apiVersion": "2023-05-01",
-      "name": "[variables('sampleStorageName')]",
-      "location": "[parameters('location')]",
-      "tags": "[variables('storageExemptTags')]",
-      "sku": {
-        "name": "Standard_LRS"
-      },
-      "kind": "StorageV2",
-      "properties": {
-        "allowBlobPublicAccess": false,
-        "minimumTlsVersion": "TLS1_2",
-        "supportsHttpsTrafficOnly": true,
-        "publicNetworkAccess": "[if(parameters('exemptStorageFromPolicy'), 'Enabled', null())]"
-      }
-    },
     "scriptStorage": {
       "condition": "[variables('deployScriptStorage')]",
       "type": "Microsoft.Storage/storageAccounts",
@@ -505,86 +466,6 @@
         "minimumTlsVersion": "TLS1_2",
         "supportsHttpsTrafficOnly": true
       }
-    },
-    "sampleBlobService": {
-      "condition": "[parameters('deploySampleStorage')]",
-      "type": "Microsoft.Storage/storageAccounts/blobServices",
-      "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}', variables('sampleStorageName'), 'default')]",
-      "dependsOn": [
-        "sampleStorage"
-      ]
-    },
-    "sampleContainer": {
-      "condition": "[parameters('deploySampleStorage')]",
-      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
-      "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}/{2}', variables('sampleStorageName'), 'default', variables('sampleContainerName'))]",
-      "properties": {
-        "publicAccess": "None"
-      },
-      "dependsOn": [
-        "sampleBlobService"
-      ]
-    },
-    "onegridAppPackageContainer": {
-      "condition": "[variables('deployOneGridAppEffective')]",
-      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
-      "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}/{2}', variables('sampleStorageName'), 'default', variables('onegridAppPackageContainerName'))]",
-      "properties": {
-        "publicAccess": "None"
-      },
-      "dependsOn": [
-        "sampleBlobService"
-      ]
-    },
-    "modelOutputsContainer": {
-      "condition": "[parameters('deploySampleStorage')]",
-      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
-      "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}/{2}', variables('sampleStorageName'), 'default', variables('modelOutputsContainerName'))]",
-      "properties": {
-        "publicAccess": "None"
-      },
-      "dependsOn": [
-        "sampleBlobService"
-      ]
-    },
-    "auroraChannelContainer": {
-      "condition": "[variables('deployAuroraJob')]",
-      "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
-      "apiVersion": "2023-05-01",
-      "name": "[format('{0}/{1}/{2}', variables('sampleStorageName'), 'default', variables('auroraChannelContainerName'))]",
-      "properties": {
-        "publicAccess": "None"
-      },
-      "dependsOn": [
-        "sampleBlobService"
-      ]
-    },
-    "blobReaderAssignment": {
-      "condition": "[parameters('deploySampleStorage')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName'))]",
-      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName')), variables('ingestIdentityName'), variables('storageBlobDataReaderRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataReaderRoleId'))]",
-        "principalId": "[if(parameters('deploySampleStorage'), reference('ingestIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "ingestIdentity",
-        "sampleStorage"
-      ]
-    },
-    "fabricPlaneIdentity": {
-      "condition": "[variables('deployFabricPlaneEffective')]",
-      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
-      "apiVersion": "2023-01-31",
-      "name": "[variables('fabricPlaneIdentityName')]",
-      "location": "[parameters('location')]"
     },
     "graphServicePrincipal": {
       "condition": "[variables('grantGraphToProvisioner')]",
@@ -605,168 +486,64 @@
         "resourceId": "[reference('graphServicePrincipal').id]"
       },
       "dependsOn": [
+        "fabricIdentityModule",
         "fabricPlaneIdentity",
         "graphServicePrincipal"
       ]
     },
+    "geoCatalog": {
+      "existing": true,
+      "type": "Microsoft.Orbital/geoCatalogs",
+      "apiVersion": "2026-04-15",
+      "name": "[variables('effectiveGeoCatalogName')]"
+    },
+    "ingestIdentity": {
+      "existing": true,
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[variables('ingestIdentityName')]"
+    },
+    "sampleStorage": {
+      "existing": true,
+      "type": "Microsoft.Storage/storageAccounts",
+      "apiVersion": "2023-05-01",
+      "name": "[variables('sampleStorageName')]"
+    },
+    "fabricPlaneIdentity": {
+      "existing": true,
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[variables('fabricPlaneIdentityName')]"
+    },
     "fabricCapacity": {
-      "condition": "[variables('createFabricCapacityEffective')]",
+      "existing": true,
       "type": "Microsoft.Fabric/capacities",
       "apiVersion": "2023-11-01",
-      "name": "[variables('fabricCapacityName')]",
-      "location": "[parameters('location')]",
-      "sku": {
-        "name": "[parameters('fabricCapacitySku')]",
-        "tier": "Fabric"
-      },
-      "properties": {
-        "administration": {
-          "members": "[concat(createArray(reference('fabricPlaneIdentity').principalId), if(empty(parameters('fabricCapacityAdmin')), createArray(), createArray(parameters('fabricCapacityAdmin'))))]"
-        }
-      },
-      "dependsOn": [
-        "fabricPlaneIdentity"
-      ]
-    },
-    "fabricPlaneBlobReaderRole": {
-      "condition": "[variables('deployFabricPlaneEffective')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName'))]",
-      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName')), variables('fabricPlaneIdentityName'), variables('storageBlobDataReaderRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataReaderRoleId'))]",
-        "principalId": "[if(variables('deployFabricPlaneEffective'), reference('fabricPlaneIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "fabricPlaneIdentity",
-        "sampleStorage"
-      ]
-    },
-    "fabricPlaneStorageUaaRole": {
-      "condition": "[variables('createFabricConnectionEffective')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName'))]",
-      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName')), variables('fabricPlaneIdentityName'), variables('userAccessAdministratorRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('userAccessAdministratorRoleId'))]",
-        "principalId": "[if(variables('createFabricConnectionEffective'), reference('fabricPlaneIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "fabricPlaneIdentity",
-        "sampleStorage"
-      ]
-    },
-    "fabricPlaneBlobContributorRole": {
-      "condition": "[variables('deployOneGridAppEffective')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName'))]",
-      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName')), variables('fabricPlaneIdentityName'), variables('storageBlobDataContributorRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributorRoleId'))]",
-        "principalId": "[if(variables('deployOneGridAppEffective'), reference('fabricPlaneIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "fabricPlaneIdentity",
-        "sampleStorage"
-      ]
-    },
-    "fabricPlaneRgOwner": {
-      "condition": "[variables('deployOneGridAppEffective')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "name": "[guid(resourceGroup().id, variables('fabricPlaneIdentityName'), variables('ownerRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('ownerRoleId'))]",
-        "principalId": "[if(variables('deployOneGridAppEffective'), reference('fabricPlaneIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "fabricPlaneIdentity"
-      ]
-    },
-    "chatAgentPlan": {
-      "condition": "[variables('deployOneGridAppEffective')]",
-      "type": "Microsoft.Web/serverfarms",
-      "apiVersion": "2023-12-01",
-      "name": "[variables('chatAgentPlanName')]",
-      "location": "[parameters('location')]",
-      "kind": "linux",
-      "sku": {
-        "name": "[parameters('chatAgentAppServiceSku')]"
-      },
-      "properties": {
-        "reserved": true
-      }
+      "name": "[variables('fabricCapacityName')]"
     },
     "chatAgentSite": {
-      "condition": "[variables('deployOneGridAppEffective')]",
+      "existing": true,
       "type": "Microsoft.Web/sites",
       "apiVersion": "2023-12-01",
-      "name": "[variables('chatAgentAppName')]",
-      "location": "[parameters('location')]",
-      "kind": "app,linux",
-      "identity": {
-        "type": "SystemAssigned"
-      },
-      "properties": {
-        "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', variables('chatAgentPlanName'))]",
-        "httpsOnly": true,
-        "siteConfig": {
-          "linuxFxVersion": "NODE|22-lts",
-          "appCommandLine": "node report-app/server/index.js",
-          "webSocketsEnabled": true,
-          "alwaysOn": true,
-          "minTlsVersion": "1.2",
-          "ftpsState": "Disabled",
-          "appSettings": [
-            {
-              "name": "WEBSITE_RUN_FROM_PACKAGE",
-              "value": "[parameters('oneGridAppPackageUrl')]"
-            },
-            {
-              "name": "WEBSITE_NODE_DEFAULT_VERSION",
-              "value": "~22"
-            },
-            {
-              "name": "REPORT_PORT",
-              "value": "8080"
-            },
-            {
-              "name": "WEBSITES_PORT",
-              "value": "8080"
-            },
-            {
-              "name": "ONEGRID_MODULES",
-              "value": "[if(empty(parameters('oneGridModules')), 'none', join(parameters('oneGridModules'), ','))]"
-            }
-          ]
-        }
-      },
-      "dependsOn": [
-        "chatAgentPlan"
-      ]
+      "name": "[variables('chatAgentAppName')]"
     },
-    "chatAgentStorageContributor": {
-      "condition": "[variables('deployOneGridAppEffective')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName'))]",
-      "name": "[guid(if(variables('deployOneGridAppEffective'), resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName')), resourceGroup().id), variables('chatAgentAppName'), variables('storageBlobDataContributorRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributorRoleId'))]",
-        "principalId": "[if(variables('deployOneGridAppEffective'), reference('chatAgentSite', '2023-12-01', 'full').identity.principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "chatAgentSite",
-        "sampleStorage"
-      ]
+    "openAi": {
+      "existing": true,
+      "type": "Microsoft.CognitiveServices/accounts",
+      "apiVersion": "2024-10-01",
+      "name": "[variables('openAiName')]"
+    },
+    "auroraJobIdentity": {
+      "existing": true,
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "apiVersion": "2023-01-31",
+      "name": "[variables('auroraJobIdentityName')]"
+    },
+    "auroraJob": {
+      "existing": true,
+      "type": "Microsoft.App/jobs",
+      "apiVersion": "2024-03-01",
+      "name": "[variables('auroraJobName')]"
     },
     "chatAgentGeoCatalogAdmin": {
       "condition": "[and(variables('deployOneGridAppEffective'), parameters('deployGeoCatalog'))]",
@@ -781,7 +558,8 @@
       },
       "dependsOn": [
         "chatAgentSite",
-        "geoCatalog"
+        "geoCatalogModule",
+        "webAppModule"
       ]
     },
     "chatAgentAuroraJobOperator": {
@@ -796,8 +574,9 @@
         "principalType": "ServicePrincipal"
       },
       "dependsOn": [
-        "auroraJob",
-        "chatAgentSite"
+        "auroraJobModule",
+        "chatAgentSite",
+        "webAppModule"
       ]
     },
     "appProvisionScript": {
@@ -824,17 +603,17 @@
         "scriptContent": "[variables('$fxv#0')]"
       },
       "dependsOn": [
-        "chatAgentSite",
-        "fabricPlaneBlobReaderRole",
+        "fabricIdentityModule",
         "fabricPlaneIdentity",
-        "fabricPlaneRgOwner",
-        "fabricPlaneStorageUaaRole",
+        "foundryAccountModule",
         "geoCatalog",
-        "modelOutputsContainer",
+        "geoCatalogModule",
         "openAi",
         "provisionerGraphRole",
         "sampleStorage",
-        "scriptStorage"
+        "sampleStorageModule",
+        "scriptStorage",
+        "webAppModule"
       ]
     },
     "fabricPlaneScript": {
@@ -862,421 +641,1518 @@
       },
       "dependsOn": [
         "appProvisionScript",
-        "chatAgentSite",
-        "fabricCapacity",
-        "fabricPlaneBlobReaderRole",
+        "fabricCapacityModule",
+        "fabricIdentityModule",
         "fabricPlaneIdentity",
-        "fabricPlaneRgOwner",
-        "fabricPlaneStorageUaaRole",
+        "foundryAccountModule",
         "geoCatalog",
-        "modelOutputsContainer",
+        "geoCatalogModule",
         "openAi",
         "provisionerGraphRole",
         "sampleStorage",
-        "scriptStorage"
+        "sampleStorageModule",
+        "scriptStorage",
+        "webAppModule"
       ]
     },
-    "openAi": {
-      "condition": "[parameters('deployAiAgent')]",
-      "type": "Microsoft.CognitiveServices/accounts",
-      "apiVersion": "2024-10-01",
-      "name": "[variables('openAiName')]",
-      "location": "[parameters('location')]",
-      "kind": "OpenAI",
-      "sku": {
-        "name": "S0"
-      },
+    "geoCatalogModule": {
+      "condition": "[parameters('deployGeoCatalog')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-geocatalog', deployment().name), 64)]",
       "properties": {
-        "customSubDomainName": "[variables('openAiName')]",
-        "publicNetworkAccess": "Enabled"
-      }
-    },
-    "openAiDeployment": {
-      "condition": "[parameters('deployAiAgent')]",
-      "type": "Microsoft.CognitiveServices/accounts/deployments",
-      "apiVersion": "2024-10-01",
-      "name": "[format('{0}/{1}', variables('openAiName'), parameters('openAiDeploymentName'))]",
-      "sku": {
-        "name": "[parameters('openAiSkuName')]",
-        "capacity": "[parameters('openAiCapacity')]"
-      },
-      "properties": {
-        "model": {
-          "format": "OpenAI",
-          "name": "[parameters('openAiModelName')]",
-          "version": "[parameters('openAiModelVersion')]"
+        "expressionEvaluationOptions": {
+          "scope": "inner"
         },
-        "versionUpgradeOption": "NoAutoUpgrade"
-      },
-      "dependsOn": [
-        "openAi"
-      ]
-    },
-    "openAiDeployerRole": {
-      "condition": "[parameters('deployAiAgent')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.CognitiveServices/accounts', variables('openAiName'))]",
-      "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', variables('openAiName')), deployer().objectId, variables('cognitiveServicesOpenAiUserRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('cognitiveServicesOpenAiUserRoleId'))]",
-        "principalId": "[deployer().objectId]"
-      },
-      "dependsOn": [
-        "openAi"
-      ]
-    },
-    "amlStorage": {
-      "condition": "[parameters('deployAuroraModel')]",
-      "type": "Microsoft.Storage/storageAccounts",
-      "apiVersion": "2023-05-01",
-      "name": "[variables('amlStorageName')]",
-      "location": "[parameters('location')]",
-      "sku": {
-        "name": "Standard_LRS"
-      },
-      "kind": "StorageV2",
-      "properties": {
-        "allowBlobPublicAccess": false,
-        "minimumTlsVersion": "TLS1_2",
-        "supportsHttpsTrafficOnly": true
-      }
-    },
-    "amlKeyVault": {
-      "condition": "[parameters('deployAuroraModel')]",
-      "type": "Microsoft.KeyVault/vaults",
-      "apiVersion": "2023-07-01",
-      "name": "[variables('amlKeyVaultName')]",
-      "location": "[parameters('location')]",
-      "properties": {
-        "tenantId": "[subscription().tenantId]",
-        "sku": {
-          "family": "A",
-          "name": "standard"
-        },
-        "enableRbacAuthorization": true,
-        "enableSoftDelete": true,
-        "accessPolicies": []
-      }
-    },
-    "amlApplicationInsights": {
-      "condition": "[parameters('deployAuroraModel')]",
-      "type": "Microsoft.Insights/components",
-      "apiVersion": "2020-02-02",
-      "name": "[variables('amlApplicationInsightsName')]",
-      "location": "[parameters('location')]",
-      "kind": "web",
-      "properties": {
-        "Application_Type": "web"
-      }
-    },
-    "amlWorkspace": {
-      "condition": "[parameters('deployAuroraModel')]",
-      "type": "Microsoft.MachineLearningServices/workspaces",
-      "apiVersion": "2023-10-01",
-      "name": "[variables('amlWorkspaceName')]",
-      "location": "[parameters('location')]",
-      "identity": {
-        "type": "SystemAssigned"
-      },
-      "properties": {
-        "friendlyName": "[variables('amlWorkspaceName')]",
-        "applicationInsights": "[resourceId('Microsoft.Insights/components', variables('amlApplicationInsightsName'))]",
-        "storageAccount": "[resourceId('Microsoft.Storage/storageAccounts', variables('amlStorageName'))]",
-        "keyVault": "[resourceId('Microsoft.KeyVault/vaults', variables('amlKeyVaultName'))]"
-      },
-      "dependsOn": [
-        "amlApplicationInsights",
-        "amlKeyVault",
-        "amlStorage"
-      ]
-    },
-    "auroraEndpoint": {
-      "condition": "[parameters('deployAuroraModel')]",
-      "type": "Microsoft.MachineLearningServices/workspaces/onlineEndpoints",
-      "apiVersion": "2023-10-01",
-      "name": "[format('{0}/{1}', variables('amlWorkspaceName'), variables('auroraEndpointName'))]",
-      "location": "[parameters('location')]",
-      "identity": {
-        "type": "SystemAssigned"
-      },
-      "properties": {
-        "authMode": "AADToken"
-      },
-      "dependsOn": [
-        "amlWorkspace"
-      ]
-    },
-    "auroraDeployment": {
-      "condition": "[variables('deployAuroraDeployment')]",
-      "type": "Microsoft.MachineLearningServices/workspaces/onlineEndpoints/deployments",
-      "apiVersion": "2023-10-01",
-      "name": "[format('{0}/{1}/{2}', variables('amlWorkspaceName'), variables('auroraEndpointName'), variables('auroraDeploymentName'))]",
-      "location": "[parameters('location')]",
-      "sku": {
-        "name": "Default",
-        "capacity": 1
-      },
-      "properties": {
-        "endpointComputeType": "Managed",
-        "model": "[variables('effectiveAuroraModelAssetId')]",
-        "instanceType": "[parameters('auroraInstanceType')]"
-      },
-      "dependsOn": [
-        "auroraEndpoint"
-      ]
-    },
-    "logAnalytics": {
-      "condition": "[variables('deployAuroraJob')]",
-      "type": "Microsoft.OperationalInsights/workspaces",
-      "apiVersion": "2023-09-01",
-      "name": "[variables('logAnalyticsName')]",
-      "location": "[parameters('location')]",
-      "properties": {
-        "sku": {
-          "name": "PerGB2018"
-        },
-        "retentionInDays": 30
-      }
-    },
-    "containerAppsEnv": {
-      "condition": "[variables('deployAuroraJob')]",
-      "type": "Microsoft.App/managedEnvironments",
-      "apiVersion": "2024-03-01",
-      "name": "[variables('containerAppsEnvName')]",
-      "location": "[parameters('location')]",
-      "properties": {
-        "appLogsConfiguration": {
-          "destination": "log-analytics",
-          "logAnalyticsConfiguration": {
-            "customerId": "[if(variables('deployAuroraJob'), reference('logAnalytics').customerId, '')]",
-            "sharedKey": "[if(variables('deployAuroraJob'), listKeys('logAnalytics', '2023-09-01').primarySharedKey, '')]"
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "deploySampleStorage": {
+            "value": "[parameters('deploySampleStorage')]"
+          },
+          "effectiveGeoCatalogName": {
+            "value": "[variables('effectiveGeoCatalogName')]"
+          },
+          "geoCatalogTier": {
+            "value": "[parameters('geoCatalogTier')]"
+          },
+          "ingestIdentityName": {
+            "value": "[variables('ingestIdentityName')]"
           }
-        }
-      },
-      "dependsOn": [
-        "logAnalytics"
-      ]
-    },
-    "auroraJobIdentity": {
-      "condition": "[variables('deployAuroraJob')]",
-      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
-      "apiVersion": "2023-01-31",
-      "name": "[variables('auroraJobIdentityName')]",
-      "location": "[parameters('location')]"
-    },
-    "auroraAcr": {
-      "condition": "[and(variables('deployAuroraJob'), empty(parameters('auroraJobImage')))]",
-      "type": "Microsoft.ContainerRegistry/registries",
-      "apiVersion": "2023-11-01-preview",
-      "name": "[variables('auroraAcrName')]",
-      "location": "[parameters('location')]",
-      "sku": {
-        "name": "Basic"
-      },
-      "properties": {
-        "adminUserEnabled": false
-      }
-    },
-    "auroraJobAcrPull": {
-      "condition": "[and(variables('deployAuroraJob'), empty(parameters('auroraJobImage')))]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.ContainerRegistry/registries', variables('auroraAcrName'))]",
-      "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', variables('auroraAcrName')), variables('auroraJobIdentityName'), variables('acrPullRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrPullRoleId'))]",
-        "principalId": "[if(variables('deployAuroraJob'), reference('auroraJobIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "auroraAcr",
-        "auroraJobIdentity"
-      ]
-    },
-    "auroraJobAcrContributor": {
-      "condition": "[variables('buildAuroraImage')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.ContainerRegistry/registries', variables('auroraAcrName'))]",
-      "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', variables('auroraAcrName')), variables('auroraJobIdentityName'), variables('acrContributorRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('acrContributorRoleId'))]",
-        "principalId": "[if(variables('deployAuroraJob'), reference('auroraJobIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "auroraAcr",
-        "auroraJobIdentity"
-      ]
-    },
-    "auroraImageBuild": {
-      "condition": "[variables('buildAuroraImage')]",
-      "type": "Microsoft.Resources/deploymentScripts",
-      "apiVersion": "2023-08-01",
-      "name": "[format('{0}-aurora-image-build', variables('namePrefix'))]",
-      "location": "[parameters('location')]",
-      "kind": "AzureCLI",
-      "identity": {
-        "type": "UserAssigned",
-        "userAssignedIdentities": {
-          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('auroraJobIdentityName')))]": {}
-        }
-      },
-      "properties": {
-        "azCliVersion": "2.62.0",
-        "retentionInterval": "P1D",
-        "timeout": "PT45M",
-        "cleanupPreference": "OnSuccess",
-        "storageAccountSettings": "[if(variables('deployScriptStorage'), createObject('storageAccountName', variables('scriptStorageName'), 'storageAccountKey', listKeys('scriptStorage', '2023-05-01').keys[0].value), null())]",
-        "environmentVariables": [
-          {
-            "name": "ONEGRID_REPO",
-            "value": "[parameters('oneGridRepoUrl')]"
-          },
-          {
-            "name": "ONEGRID_REF",
-            "value": "[parameters('oneGridRef')]"
-          },
-          {
-            "name": "ACR_NAME",
-            "value": "[variables('auroraAcrName')]"
-          },
-          {
-            "name": "IMAGE_TAG",
-            "value": "[parameters('auroraJobImageTag')]"
-          },
-          {
-            "name": "IDENTITY_CLIENT_ID",
-            "value": "[if(variables('buildAuroraImage'), reference('auroraJobIdentity').clientId, '')]"
-          },
-          {
-            "name": "SUBSCRIPTION_ID",
-            "value": "[subscription().subscriptionId]"
-          }
-        ],
-        "scriptContent": "set -euo pipefail\necho \"az login --identity ($IDENTITY_CLIENT_ID)\"\naz login --identity --username \"$IDENTITY_CLIENT_ID\" --allow-no-subscriptions -o none\naz account set --subscription \"$SUBSCRIPTION_ID\" -o none 2>/dev/null || true\nif ! command -v git >/dev/null 2>&1; then (apk add --no-cache git 2>/dev/null) || (apt-get update -y && apt-get install -y git); fi\nrm -rf /tmp/src\necho \"fetching $ONEGRID_REPO ($ONEGRID_REF)\"\ngit init -q /tmp/src\ngit -C /tmp/src remote add origin \"$ONEGRID_REPO\"\ngit -C /tmp/src fetch -q --depth 1 origin \"$ONEGRID_REF\"\ngit -C /tmp/src checkout -q FETCH_HEAD\ncd /tmp/src/planetary-computer-pro-poc\necho \"building aurora-pipeline:$IMAGE_TAG into $ACR_NAME (ACR Task)\"\naz acr build -r \"$ACR_NAME\" -t \"aurora-pipeline:$IMAGE_TAG\" aurora\necho \"done\"\n"
-      },
-      "dependsOn": [
-        "auroraJobAcrContributor",
-        "auroraJobIdentity",
-        "scriptStorage"
-      ]
-    },
-    "auroraJobBlobRole": {
-      "condition": "[variables('deployAuroraJob')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName'))]",
-      "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', variables('sampleStorageName')), variables('auroraJobIdentityName'), variables('storageBlobDataContributorRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('storageBlobDataContributorRoleId'))]",
-        "principalId": "[if(variables('deployAuroraJob'), reference('auroraJobIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "auroraJobIdentity",
-        "sampleStorage"
-      ]
-    },
-    "auroraJobMlRole": {
-      "condition": "[variables('deployAuroraJob')]",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "apiVersion": "2022-04-01",
-      "scope": "[resourceId('Microsoft.MachineLearningServices/workspaces', variables('amlWorkspaceName'))]",
-      "name": "[guid(resourceId('Microsoft.MachineLearningServices/workspaces', variables('amlWorkspaceName')), variables('auroraJobIdentityName'), variables('azureMLDataScientistRoleId'))]",
-      "properties": {
-        "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', variables('azureMLDataScientistRoleId'))]",
-        "principalId": "[if(variables('deployAuroraJob'), reference('auroraJobIdentity').principalId, '')]",
-        "principalType": "ServicePrincipal"
-      },
-      "dependsOn": [
-        "amlWorkspace",
-        "auroraJobIdentity"
-      ]
-    },
-    "auroraJob": {
-      "condition": "[variables('deployAuroraJob')]",
-      "type": "Microsoft.App/jobs",
-      "apiVersion": "2024-03-01",
-      "name": "[variables('auroraJobName')]",
-      "location": "[parameters('location')]",
-      "identity": {
-        "type": "UserAssigned",
-        "userAssignedIdentities": {
-          "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('auroraJobIdentityName')))]": {}
-        }
-      },
-      "properties": {
-        "environmentId": "[resourceId('Microsoft.App/managedEnvironments', variables('containerAppsEnvName'))]",
-        "configuration": {
-          "triggerType": "Schedule",
-          "replicaTimeout": 3600,
-          "replicaRetryLimit": 1,
-          "scheduleTriggerConfig": {
-            "cronExpression": "[parameters('auroraJobCron')]",
-            "parallelism": 1,
-            "replicaCompletionCount": 1
-          },
-          "registries": "[if(variables('auroraJobUsesAcr'), createArray(createObject('server', variables('auroraJobRegistryServer'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', variables('auroraJobIdentityName')))), createArray())]"
         },
         "template": {
-          "containers": [
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "14041462051304666006"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "deploySampleStorage": {
+              "type": "bool"
+            },
+            "effectiveGeoCatalogName": {
+              "type": "string"
+            },
+            "geoCatalogTier": {
+              "type": "string"
+            },
+            "ingestIdentityName": {
+              "type": "string"
+            }
+          },
+          "resources": [
             {
-              "name": "aurora-pipeline",
-              "image": "[variables('auroraJobImageRef')]",
-              "resources": {
-                "cpu": "[json('2.0')]",
-                "memory": "4Gi"
+              "type": "Microsoft.Orbital/geoCatalogs",
+              "apiVersion": "2026-04-15",
+              "name": "[parameters('effectiveGeoCatalogName')]",
+              "location": "[parameters('location')]",
+              "identity": "[if(parameters('deploySampleStorage'), createObject('type', 'UserAssigned', 'userAssignedIdentities', createObject(format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('ingestIdentityName'))), createObject())), null())]",
+              "properties": {
+                "tier": "[parameters('geoCatalogTier')]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "sampleStorageModule"
+      ]
+    },
+    "sampleStorageModule": {
+      "condition": "[parameters('deploySampleStorage')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-sample-storage', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "auroraChannelContainerName": {
+            "value": "[variables('auroraChannelContainerName')]"
+          },
+          "deployAuroraJob": {
+            "value": "[variables('deployAuroraJob')]"
+          },
+          "deployOneGridAppEffective": {
+            "value": "[variables('deployOneGridAppEffective')]"
+          },
+          "deploySampleStorage": {
+            "value": "[parameters('deploySampleStorage')]"
+          },
+          "exemptStorageFromPolicy": {
+            "value": "[parameters('exemptStorageFromPolicy')]"
+          },
+          "ingestIdentityName": {
+            "value": "[variables('ingestIdentityName')]"
+          },
+          "modelOutputsContainerName": {
+            "value": "[variables('modelOutputsContainerName')]"
+          },
+          "onegridAppPackageContainerName": {
+            "value": "[variables('onegridAppPackageContainerName')]"
+          },
+          "sampleContainerName": {
+            "value": "[variables('sampleContainerName')]"
+          },
+          "sampleStorageName": {
+            "value": "[variables('sampleStorageName')]"
+          },
+          "storageBlobDataReaderRoleId": {
+            "value": "[variables('storageBlobDataReaderRoleId')]"
+          },
+          "storageExemptTags": {
+            "value": "[variables('storageExemptTags')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "15277159477368465239"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "auroraChannelContainerName": {
+              "type": "string"
+            },
+            "deployAuroraJob": {
+              "type": "bool"
+            },
+            "deployOneGridAppEffective": {
+              "type": "bool"
+            },
+            "deploySampleStorage": {
+              "type": "bool"
+            },
+            "exemptStorageFromPolicy": {
+              "type": "bool"
+            },
+            "ingestIdentityName": {
+              "type": "string"
+            },
+            "modelOutputsContainerName": {
+              "type": "string"
+            },
+            "onegridAppPackageContainerName": {
+              "type": "string"
+            },
+            "sampleContainerName": {
+              "type": "string"
+            },
+            "sampleStorageName": {
+              "type": "string"
+            },
+            "storageBlobDataReaderRoleId": {
+              "type": "string"
+            },
+            "storageExemptTags": {
+              "type": "object"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2023-01-31",
+              "name": "[parameters('ingestIdentityName')]",
+              "location": "[parameters('location')]"
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-05-01",
+              "name": "[parameters('sampleStorageName')]",
+              "location": "[parameters('location')]",
+              "tags": "[parameters('storageExemptTags')]",
+              "sku": {
+                "name": "Standard_LRS"
               },
-              "env": [
-                {
-                  "name": "AZURE_CLIENT_ID",
-                  "value": "[if(variables('deployAuroraJob'), reference('auroraJobIdentity').clientId, '')]"
-                },
-                {
-                  "name": "AURORA_ENDPOINT",
-                  "value": "[if(parameters('deployAuroraModel'), reference('auroraEndpoint').scoringUri, '')]"
-                },
-                {
-                  "name": "INITIAL_CONDITION_SOURCE",
-                  "value": "gfs"
-                },
-                {
-                  "name": "AURORA_NUM_STEPS",
-                  "value": "20"
-                },
-                {
-                  "name": "DETECTION_BBOX",
-                  "value": "-160,7,-55,62"
-                },
-                {
-                  "name": "AURORA_BLOB_ACCOUNT_URL",
-                  "value": "[if(parameters('deploySampleStorage'), reference('sampleStorage').primaryEndpoints.blob, '')]"
-                },
-                {
-                  "name": "AURORA_BLOB_CONTAINER",
-                  "value": "[variables('auroraChannelContainerName')]"
-                },
-                {
-                  "name": "OUTPUT_CONTAINER_URL",
-                  "value": "[if(parameters('deploySampleStorage'), format('{0}{1}', reference('sampleStorage').primaryEndpoints.blob, variables('modelOutputsContainerName')), '')]"
-                },
-                {
-                  "name": "OUTPUT_BLOB_NAME",
-                  "value": "weather-events.json"
-                }
+              "kind": "StorageV2",
+              "properties": {
+                "allowBlobPublicAccess": false,
+                "minimumTlsVersion": "TLS1_2",
+                "supportsHttpsTrafficOnly": true,
+                "publicNetworkAccess": "[if(parameters('exemptStorageFromPolicy'), 'Enabled', null())]"
+              }
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}', parameters('sampleStorageName'), 'default')]",
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}/{2}', parameters('sampleStorageName'), 'default', parameters('sampleContainerName'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('sampleStorageName'), 'default')]"
+              ]
+            },
+            {
+              "condition": "[parameters('deployOneGridAppEffective')]",
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}/{2}', parameters('sampleStorageName'), 'default', parameters('onegridAppPackageContainerName'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('sampleStorageName'), 'default')]"
+              ]
+            },
+            {
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}/{2}', parameters('sampleStorageName'), 'default', parameters('modelOutputsContainerName'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('sampleStorageName'), 'default')]"
+              ]
+            },
+            {
+              "condition": "[parameters('deployAuroraJob')]",
+              "type": "Microsoft.Storage/storageAccounts/blobServices/containers",
+              "apiVersion": "2023-05-01",
+              "name": "[format('{0}/{1}/{2}', parameters('sampleStorageName'), 'default', parameters('auroraChannelContainerName'))]",
+              "properties": {
+                "publicAccess": "None"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Storage/storageAccounts/blobServices', parameters('sampleStorageName'), 'default')]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), parameters('ingestIdentityName'), parameters('storageBlobDataReaderRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('storageBlobDataReaderRoleId'))]",
+                "principalId": "[if(parameters('deploySampleStorage'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('ingestIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('ingestIdentityName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "fabricIdentityModule": {
+      "condition": "[variables('deployFabricPlaneEffective')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-fabric-identity', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "createFabricConnectionEffective": {
+            "value": "[variables('createFabricConnectionEffective')]"
+          },
+          "deployFabricPlaneEffective": {
+            "value": "[variables('deployFabricPlaneEffective')]"
+          },
+          "deployOneGridAppEffective": {
+            "value": "[variables('deployOneGridAppEffective')]"
+          },
+          "fabricPlaneIdentityName": {
+            "value": "[variables('fabricPlaneIdentityName')]"
+          },
+          "ownerRoleId": {
+            "value": "[variables('ownerRoleId')]"
+          },
+          "sampleStorageName": {
+            "value": "[variables('sampleStorageName')]"
+          },
+          "storageBlobDataContributorRoleId": {
+            "value": "[variables('storageBlobDataContributorRoleId')]"
+          },
+          "storageBlobDataReaderRoleId": {
+            "value": "[variables('storageBlobDataReaderRoleId')]"
+          },
+          "userAccessAdministratorRoleId": {
+            "value": "[variables('userAccessAdministratorRoleId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "16262879023472812217"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "createFabricConnectionEffective": {
+              "type": "bool"
+            },
+            "deployFabricPlaneEffective": {
+              "type": "bool"
+            },
+            "deployOneGridAppEffective": {
+              "type": "bool"
+            },
+            "fabricPlaneIdentityName": {
+              "type": "string"
+            },
+            "ownerRoleId": {
+              "type": "string"
+            },
+            "sampleStorageName": {
+              "type": "string"
+            },
+            "storageBlobDataContributorRoleId": {
+              "type": "string"
+            },
+            "storageBlobDataReaderRoleId": {
+              "type": "string"
+            },
+            "userAccessAdministratorRoleId": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2023-01-31",
+              "name": "[parameters('fabricPlaneIdentityName')]",
+              "location": "[parameters('location')]"
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), parameters('fabricPlaneIdentityName'), parameters('storageBlobDataReaderRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('storageBlobDataReaderRoleId'))]",
+                "principalId": "[if(parameters('deployFabricPlaneEffective'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName'))]"
+              ]
+            },
+            {
+              "condition": "[parameters('createFabricConnectionEffective')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), parameters('fabricPlaneIdentityName'), parameters('userAccessAdministratorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('userAccessAdministratorRoleId'))]",
+                "principalId": "[if(parameters('createFabricConnectionEffective'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName'))]"
+              ]
+            },
+            {
+              "condition": "[parameters('deployOneGridAppEffective')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), parameters('fabricPlaneIdentityName'), parameters('storageBlobDataContributorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('storageBlobDataContributorRoleId'))]",
+                "principalId": "[if(parameters('deployOneGridAppEffective'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName'))]"
+              ]
+            },
+            {
+              "condition": "[parameters('deployOneGridAppEffective')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "name": "[guid(resourceGroup().id, parameters('fabricPlaneIdentityName'), parameters('ownerRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('ownerRoleId'))]",
+                "principalId": "[if(parameters('deployOneGridAppEffective'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName'))]"
               ]
             }
           ]
         }
       },
       "dependsOn": [
-        "auroraEndpoint",
-        "auroraImageBuild",
-        "auroraJobIdentity",
-        "containerAppsEnv",
-        "sampleStorage"
+        "sampleStorageModule"
+      ]
+    },
+    "fabricCapacityModule": {
+      "condition": "[variables('createFabricCapacityEffective')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-fabric-capacity', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "fabricCapacityAdmin": {
+            "value": "[parameters('fabricCapacityAdmin')]"
+          },
+          "fabricCapacityName": {
+            "value": "[variables('fabricCapacityName')]"
+          },
+          "fabricCapacitySku": {
+            "value": "[parameters('fabricCapacitySku')]"
+          },
+          "fabricPlaneIdentityName": {
+            "value": "[variables('fabricPlaneIdentityName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "17286309071128870322"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "fabricCapacityAdmin": {
+              "type": "string"
+            },
+            "fabricCapacityName": {
+              "type": "string"
+            },
+            "fabricCapacitySku": {
+              "type": "string"
+            },
+            "fabricPlaneIdentityName": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Fabric/capacities",
+              "apiVersion": "2023-11-01",
+              "name": "[parameters('fabricCapacityName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "[parameters('fabricCapacitySku')]",
+                "tier": "Fabric"
+              },
+              "properties": {
+                "administration": {
+                  "members": "[concat(createArray(reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('fabricPlaneIdentityName')), '2023-01-31').principalId), if(empty(parameters('fabricCapacityAdmin')), createArray(), createArray(parameters('fabricCapacityAdmin'))))]"
+                }
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "fabricIdentityModule"
+      ]
+    },
+    "webAppModule": {
+      "condition": "[variables('deployOneGridAppEffective')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-web-app', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "chatAgentAppName": {
+            "value": "[variables('chatAgentAppName')]"
+          },
+          "chatAgentAppServiceSku": {
+            "value": "[parameters('chatAgentAppServiceSku')]"
+          },
+          "chatAgentPlanName": {
+            "value": "[variables('chatAgentPlanName')]"
+          },
+          "deployOneGridAppEffective": {
+            "value": "[variables('deployOneGridAppEffective')]"
+          },
+          "oneGridAppPackageUrl": {
+            "value": "[parameters('oneGridAppPackageUrl')]"
+          },
+          "oneGridModules": {
+            "value": "[parameters('oneGridModules')]"
+          },
+          "sampleStorageName": {
+            "value": "[variables('sampleStorageName')]"
+          },
+          "storageBlobDataContributorRoleId": {
+            "value": "[variables('storageBlobDataContributorRoleId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "4761962824540937323"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "chatAgentAppName": {
+              "type": "string"
+            },
+            "chatAgentAppServiceSku": {
+              "type": "string"
+            },
+            "chatAgentPlanName": {
+              "type": "string"
+            },
+            "deployOneGridAppEffective": {
+              "type": "bool"
+            },
+            "oneGridAppPackageUrl": {
+              "type": "string"
+            },
+            "oneGridModules": {
+              "type": "array"
+            },
+            "sampleStorageName": {
+              "type": "string"
+            },
+            "storageBlobDataContributorRoleId": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Web/serverfarms",
+              "apiVersion": "2023-12-01",
+              "name": "[parameters('chatAgentPlanName')]",
+              "location": "[parameters('location')]",
+              "kind": "linux",
+              "sku": {
+                "name": "[parameters('chatAgentAppServiceSku')]"
+              },
+              "properties": {
+                "reserved": true
+              }
+            },
+            {
+              "type": "Microsoft.Web/sites",
+              "apiVersion": "2023-12-01",
+              "name": "[parameters('chatAgentAppName')]",
+              "location": "[parameters('location')]",
+              "kind": "app,linux",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "serverFarmId": "[resourceId('Microsoft.Web/serverfarms', parameters('chatAgentPlanName'))]",
+                "httpsOnly": true,
+                "siteConfig": {
+                  "linuxFxVersion": "NODE|22-lts",
+                  "appCommandLine": "node report-app/server/index.js",
+                  "webSocketsEnabled": true,
+                  "alwaysOn": true,
+                  "minTlsVersion": "1.2",
+                  "ftpsState": "Disabled",
+                  "appSettings": [
+                    {
+                      "name": "WEBSITE_RUN_FROM_PACKAGE",
+                      "value": "[parameters('oneGridAppPackageUrl')]"
+                    },
+                    {
+                      "name": "WEBSITE_NODE_DEFAULT_VERSION",
+                      "value": "~22"
+                    },
+                    {
+                      "name": "REPORT_PORT",
+                      "value": "8080"
+                    },
+                    {
+                      "name": "WEBSITES_PORT",
+                      "value": "8080"
+                    },
+                    {
+                      "name": "ONEGRID_MODULES",
+                      "value": "[if(empty(parameters('oneGridModules')), 'none', join(parameters('oneGridModules'), ','))]"
+                    }
+                  ]
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/serverfarms', parameters('chatAgentPlanName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]",
+              "name": "[guid(if(parameters('deployOneGridAppEffective'), resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), resourceGroup().id), parameters('chatAgentAppName'), parameters('storageBlobDataContributorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('storageBlobDataContributorRoleId'))]",
+                "principalId": "[if(parameters('deployOneGridAppEffective'), reference(resourceId('Microsoft.Web/sites', parameters('chatAgentAppName')), '2023-12-01', 'full').identity.principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Web/sites', parameters('chatAgentAppName'))]"
+              ]
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "sampleStorageModule"
+      ]
+    },
+    "foundryAccountModule": {
+      "condition": "[parameters('deployAiAgent')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-foundry-account', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "openAiName": {
+            "value": "[variables('openAiName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "9554666828644612479"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "openAiName": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.CognitiveServices/accounts",
+              "apiVersion": "2024-10-01",
+              "name": "[parameters('openAiName')]",
+              "location": "[parameters('location')]",
+              "kind": "OpenAI",
+              "sku": {
+                "name": "S0"
+              },
+              "properties": {
+                "customSubDomainName": "[parameters('openAiName')]",
+                "publicNetworkAccess": "Enabled"
+              }
+            }
+          ]
+        }
+      }
+    },
+    "foundryModelModule": {
+      "condition": "[parameters('deployAiAgent')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-foundry-model', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "cognitiveServicesOpenAiUserRoleId": {
+            "value": "[variables('cognitiveServicesOpenAiUserRoleId')]"
+          },
+          "openAiCapacity": {
+            "value": "[parameters('openAiCapacity')]"
+          },
+          "openAiDeploymentName": {
+            "value": "[parameters('openAiDeploymentName')]"
+          },
+          "openAiModelName": {
+            "value": "[parameters('openAiModelName')]"
+          },
+          "openAiModelVersion": {
+            "value": "[parameters('openAiModelVersion')]"
+          },
+          "openAiName": {
+            "value": "[variables('openAiName')]"
+          },
+          "openAiSkuName": {
+            "value": "[parameters('openAiSkuName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "9106643613542293002"
+            }
+          },
+          "parameters": {
+            "cognitiveServicesOpenAiUserRoleId": {
+              "type": "string"
+            },
+            "openAiCapacity": {
+              "type": "int"
+            },
+            "openAiDeploymentName": {
+              "type": "string"
+            },
+            "openAiModelName": {
+              "type": "string"
+            },
+            "openAiModelVersion": {
+              "type": "string"
+            },
+            "openAiName": {
+              "type": "string"
+            },
+            "openAiSkuName": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.CognitiveServices/accounts/deployments",
+              "apiVersion": "2024-10-01",
+              "name": "[format('{0}/{1}', parameters('openAiName'), parameters('openAiDeploymentName'))]",
+              "sku": {
+                "name": "[parameters('openAiSkuName')]",
+                "capacity": "[parameters('openAiCapacity')]"
+              },
+              "properties": {
+                "model": {
+                  "format": "OpenAI",
+                  "name": "[parameters('openAiModelName')]",
+                  "version": "[parameters('openAiModelVersion')]"
+                },
+                "versionUpgradeOption": "NoAutoUpgrade"
+              }
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiName'))]",
+              "name": "[guid(resourceId('Microsoft.CognitiveServices/accounts', parameters('openAiName')), deployer().objectId, parameters('cognitiveServicesOpenAiUserRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('cognitiveServicesOpenAiUserRoleId'))]",
+                "principalId": "[deployer().objectId]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "foundryAccountModule"
+      ]
+    },
+    "auroraWorkspaceModule": {
+      "condition": "[parameters('deployAuroraModel')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-aurora-workspace', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "amlApplicationInsightsName": {
+            "value": "[variables('amlApplicationInsightsName')]"
+          },
+          "amlKeyVaultName": {
+            "value": "[variables('amlKeyVaultName')]"
+          },
+          "amlStorageName": {
+            "value": "[variables('amlStorageName')]"
+          },
+          "amlWorkspaceName": {
+            "value": "[variables('amlWorkspaceName')]"
+          },
+          "auroraEndpointName": {
+            "value": "[variables('auroraEndpointName')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "14976128442046669834"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "amlApplicationInsightsName": {
+              "type": "string"
+            },
+            "amlKeyVaultName": {
+              "type": "string"
+            },
+            "amlStorageName": {
+              "type": "string"
+            },
+            "amlWorkspaceName": {
+              "type": "string"
+            },
+            "auroraEndpointName": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.Storage/storageAccounts",
+              "apiVersion": "2023-05-01",
+              "name": "[parameters('amlStorageName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Standard_LRS"
+              },
+              "kind": "StorageV2",
+              "properties": {
+                "allowBlobPublicAccess": false,
+                "minimumTlsVersion": "TLS1_2",
+                "supportsHttpsTrafficOnly": true
+              }
+            },
+            {
+              "type": "Microsoft.KeyVault/vaults",
+              "apiVersion": "2023-07-01",
+              "name": "[parameters('amlKeyVaultName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "tenantId": "[subscription().tenantId]",
+                "sku": {
+                  "family": "A",
+                  "name": "standard"
+                },
+                "enableRbacAuthorization": true,
+                "enableSoftDelete": true,
+                "accessPolicies": []
+              }
+            },
+            {
+              "type": "Microsoft.Insights/components",
+              "apiVersion": "2020-02-02",
+              "name": "[parameters('amlApplicationInsightsName')]",
+              "location": "[parameters('location')]",
+              "kind": "web",
+              "properties": {
+                "Application_Type": "web"
+              }
+            },
+            {
+              "type": "Microsoft.MachineLearningServices/workspaces",
+              "apiVersion": "2023-10-01",
+              "name": "[parameters('amlWorkspaceName')]",
+              "location": "[parameters('location')]",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "friendlyName": "[parameters('amlWorkspaceName')]",
+                "applicationInsights": "[resourceId('Microsoft.Insights/components', parameters('amlApplicationInsightsName'))]",
+                "storageAccount": "[resourceId('Microsoft.Storage/storageAccounts', parameters('amlStorageName'))]",
+                "keyVault": "[resourceId('Microsoft.KeyVault/vaults', parameters('amlKeyVaultName'))]"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Insights/components', parameters('amlApplicationInsightsName'))]",
+                "[resourceId('Microsoft.KeyVault/vaults', parameters('amlKeyVaultName'))]",
+                "[resourceId('Microsoft.Storage/storageAccounts', parameters('amlStorageName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.MachineLearningServices/workspaces/onlineEndpoints",
+              "apiVersion": "2023-10-01",
+              "name": "[format('{0}/{1}', parameters('amlWorkspaceName'), parameters('auroraEndpointName'))]",
+              "location": "[parameters('location')]",
+              "identity": {
+                "type": "SystemAssigned"
+              },
+              "properties": {
+                "authMode": "AADToken"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.MachineLearningServices/workspaces', parameters('amlWorkspaceName'))]"
+              ]
+            }
+          ]
+        }
+      }
+    },
+    "auroraModelModule": {
+      "condition": "[variables('deployAuroraDeployment')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-aurora-model', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "amlWorkspaceName": {
+            "value": "[variables('amlWorkspaceName')]"
+          },
+          "auroraDeploymentName": {
+            "value": "[variables('auroraDeploymentName')]"
+          },
+          "auroraEndpointName": {
+            "value": "[variables('auroraEndpointName')]"
+          },
+          "auroraInstanceType": {
+            "value": "[parameters('auroraInstanceType')]"
+          },
+          "effectiveAuroraModelAssetId": {
+            "value": "[variables('effectiveAuroraModelAssetId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "17962036901615670320"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "amlWorkspaceName": {
+              "type": "string"
+            },
+            "auroraDeploymentName": {
+              "type": "string"
+            },
+            "auroraEndpointName": {
+              "type": "string"
+            },
+            "auroraInstanceType": {
+              "type": "string"
+            },
+            "effectiveAuroraModelAssetId": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.MachineLearningServices/workspaces/onlineEndpoints/deployments",
+              "apiVersion": "2023-10-01",
+              "name": "[format('{0}/{1}/{2}', parameters('amlWorkspaceName'), parameters('auroraEndpointName'), parameters('auroraDeploymentName'))]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Default",
+                "capacity": 1
+              },
+              "properties": {
+                "endpointComputeType": "Managed",
+                "model": "[parameters('effectiveAuroraModelAssetId')]",
+                "instanceType": "[parameters('auroraInstanceType')]"
+              }
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "auroraWorkspaceModule"
+      ]
+    },
+    "auroraJobModule": {
+      "condition": "[variables('deployAuroraJob')]",
+      "type": "Microsoft.Resources/deployments",
+      "apiVersion": "2025-04-01",
+      "name": "[take(format('{0}-aurora-job', deployment().name), 64)]",
+      "properties": {
+        "expressionEvaluationOptions": {
+          "scope": "inner"
+        },
+        "mode": "Incremental",
+        "parameters": {
+          "location": {
+            "value": "[parameters('location')]"
+          },
+          "acrContributorRoleId": {
+            "value": "[variables('acrContributorRoleId')]"
+          },
+          "acrPullRoleId": {
+            "value": "[variables('acrPullRoleId')]"
+          },
+          "amlWorkspaceName": {
+            "value": "[variables('amlWorkspaceName')]"
+          },
+          "auroraAcrName": {
+            "value": "[variables('auroraAcrName')]"
+          },
+          "auroraChannelContainerName": {
+            "value": "[variables('auroraChannelContainerName')]"
+          },
+          "auroraEndpointName": {
+            "value": "[variables('auroraEndpointName')]"
+          },
+          "auroraJobCron": {
+            "value": "[parameters('auroraJobCron')]"
+          },
+          "auroraJobIdentityName": {
+            "value": "[variables('auroraJobIdentityName')]"
+          },
+          "auroraJobImage": {
+            "value": "[parameters('auroraJobImage')]"
+          },
+          "auroraJobImageRef": {
+            "value": "[variables('auroraJobImageRef')]"
+          },
+          "auroraJobImageTag": {
+            "value": "[parameters('auroraJobImageTag')]"
+          },
+          "auroraJobName": {
+            "value": "[variables('auroraJobName')]"
+          },
+          "auroraJobRegistryServer": {
+            "value": "[variables('auroraJobRegistryServer')]"
+          },
+          "auroraJobUsesAcr": {
+            "value": "[variables('auroraJobUsesAcr')]"
+          },
+          "azureMLDataScientistRoleId": {
+            "value": "[variables('azureMLDataScientistRoleId')]"
+          },
+          "buildAuroraImage": {
+            "value": "[variables('buildAuroraImage')]"
+          },
+          "containerAppsEnvName": {
+            "value": "[variables('containerAppsEnvName')]"
+          },
+          "deployAuroraJob": {
+            "value": "[variables('deployAuroraJob')]"
+          },
+          "deployAuroraModel": {
+            "value": "[parameters('deployAuroraModel')]"
+          },
+          "deploySampleStorage": {
+            "value": "[parameters('deploySampleStorage')]"
+          },
+          "deployScriptStorage": {
+            "value": "[variables('deployScriptStorage')]"
+          },
+          "logAnalyticsName": {
+            "value": "[variables('logAnalyticsName')]"
+          },
+          "modelOutputsContainerName": {
+            "value": "[variables('modelOutputsContainerName')]"
+          },
+          "namePrefix": {
+            "value": "[variables('namePrefix')]"
+          },
+          "oneGridRef": {
+            "value": "[parameters('oneGridRef')]"
+          },
+          "oneGridRepoUrl": {
+            "value": "[parameters('oneGridRepoUrl')]"
+          },
+          "sampleStorageName": {
+            "value": "[variables('sampleStorageName')]"
+          },
+          "scriptStorageName": {
+            "value": "[variables('scriptStorageName')]"
+          },
+          "storageBlobDataContributorRoleId": {
+            "value": "[variables('storageBlobDataContributorRoleId')]"
+          }
+        },
+        "template": {
+          "$schema": "https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#",
+          "contentVersion": "1.0.0.0",
+          "metadata": {
+            "_generator": {
+              "name": "bicep",
+              "version": "0.41.2.15936",
+              "templateHash": "4339825425648166535"
+            }
+          },
+          "parameters": {
+            "location": {
+              "type": "string"
+            },
+            "acrContributorRoleId": {
+              "type": "string"
+            },
+            "acrPullRoleId": {
+              "type": "string"
+            },
+            "amlWorkspaceName": {
+              "type": "string"
+            },
+            "auroraAcrName": {
+              "type": "string"
+            },
+            "auroraChannelContainerName": {
+              "type": "string"
+            },
+            "auroraEndpointName": {
+              "type": "string"
+            },
+            "auroraJobCron": {
+              "type": "string"
+            },
+            "auroraJobIdentityName": {
+              "type": "string"
+            },
+            "auroraJobImage": {
+              "type": "string"
+            },
+            "auroraJobImageRef": {
+              "type": "string"
+            },
+            "auroraJobImageTag": {
+              "type": "string"
+            },
+            "auroraJobName": {
+              "type": "string"
+            },
+            "auroraJobRegistryServer": {
+              "type": "string"
+            },
+            "auroraJobUsesAcr": {
+              "type": "bool"
+            },
+            "azureMLDataScientistRoleId": {
+              "type": "string"
+            },
+            "buildAuroraImage": {
+              "type": "bool"
+            },
+            "containerAppsEnvName": {
+              "type": "string"
+            },
+            "deployAuroraJob": {
+              "type": "bool"
+            },
+            "deployAuroraModel": {
+              "type": "bool"
+            },
+            "deploySampleStorage": {
+              "type": "bool"
+            },
+            "deployScriptStorage": {
+              "type": "bool"
+            },
+            "logAnalyticsName": {
+              "type": "string"
+            },
+            "modelOutputsContainerName": {
+              "type": "string"
+            },
+            "namePrefix": {
+              "type": "string"
+            },
+            "oneGridRef": {
+              "type": "string"
+            },
+            "oneGridRepoUrl": {
+              "type": "string"
+            },
+            "sampleStorageName": {
+              "type": "string"
+            },
+            "scriptStorageName": {
+              "type": "string"
+            },
+            "storageBlobDataContributorRoleId": {
+              "type": "string"
+            }
+          },
+          "resources": [
+            {
+              "type": "Microsoft.OperationalInsights/workspaces",
+              "apiVersion": "2023-09-01",
+              "name": "[parameters('logAnalyticsName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "sku": {
+                  "name": "PerGB2018"
+                },
+                "retentionInDays": 30
+              }
+            },
+            {
+              "type": "Microsoft.App/managedEnvironments",
+              "apiVersion": "2024-03-01",
+              "name": "[parameters('containerAppsEnvName')]",
+              "location": "[parameters('location')]",
+              "properties": {
+                "appLogsConfiguration": {
+                  "destination": "log-analytics",
+                  "logAnalyticsConfiguration": {
+                    "customerId": "[if(parameters('deployAuroraJob'), reference(resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsName')), '2023-09-01').customerId, '')]",
+                    "sharedKey": "[if(parameters('deployAuroraJob'), listKeys(resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsName')), '2023-09-01').primarySharedKey, '')]"
+                  }
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.OperationalInsights/workspaces', parameters('logAnalyticsName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+              "apiVersion": "2023-01-31",
+              "name": "[parameters('auroraJobIdentityName')]",
+              "location": "[parameters('location')]"
+            },
+            {
+              "condition": "[and(parameters('deployAuroraJob'), empty(parameters('auroraJobImage')))]",
+              "type": "Microsoft.ContainerRegistry/registries",
+              "apiVersion": "2023-11-01-preview",
+              "name": "[parameters('auroraAcrName')]",
+              "location": "[parameters('location')]",
+              "sku": {
+                "name": "Basic"
+              },
+              "properties": {
+                "adminUserEnabled": false
+              }
+            },
+            {
+              "condition": "[and(parameters('deployAuroraJob'), empty(parameters('auroraJobImage')))]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName'))]",
+              "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName')), parameters('auroraJobIdentityName'), parameters('acrPullRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('acrPullRoleId'))]",
+                "principalId": "[if(parameters('deployAuroraJob'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName'))]"
+              ]
+            },
+            {
+              "condition": "[parameters('buildAuroraImage')]",
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName'))]",
+              "name": "[guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName')), parameters('auroraJobIdentityName'), parameters('acrContributorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('acrContributorRoleId'))]",
+                "principalId": "[if(parameters('deployAuroraJob'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName'))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName'))]"
+              ]
+            },
+            {
+              "condition": "[parameters('buildAuroraImage')]",
+              "type": "Microsoft.Resources/deploymentScripts",
+              "apiVersion": "2023-08-01",
+              "name": "[format('{0}-aurora-image-build', parameters('namePrefix'))]",
+              "location": "[parameters('location')]",
+              "kind": "AzureCLI",
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')))]": {}
+                }
+              },
+              "properties": {
+                "azCliVersion": "2.62.0",
+                "retentionInterval": "P1D",
+                "timeout": "PT45M",
+                "cleanupPreference": "OnSuccess",
+                "storageAccountSettings": "[if(parameters('deployScriptStorage'), createObject('storageAccountName', parameters('scriptStorageName'), 'storageAccountKey', listKeys(resourceId('Microsoft.Storage/storageAccounts', parameters('scriptStorageName')), '2023-05-01').keys[0].value), null())]",
+                "environmentVariables": [
+                  {
+                    "name": "ONEGRID_REPO",
+                    "value": "[parameters('oneGridRepoUrl')]"
+                  },
+                  {
+                    "name": "ONEGRID_REF",
+                    "value": "[parameters('oneGridRef')]"
+                  },
+                  {
+                    "name": "ACR_NAME",
+                    "value": "[parameters('auroraAcrName')]"
+                  },
+                  {
+                    "name": "IMAGE_TAG",
+                    "value": "[parameters('auroraJobImageTag')]"
+                  },
+                  {
+                    "name": "IDENTITY_CLIENT_ID",
+                    "value": "[if(parameters('buildAuroraImage'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')), '2023-01-31').clientId, '')]"
+                  },
+                  {
+                    "name": "SUBSCRIPTION_ID",
+                    "value": "[subscription().subscriptionId]"
+                  }
+                ],
+                "scriptContent": "set -euo pipefail\necho \"az login --identity ($IDENTITY_CLIENT_ID)\"\naz login --identity --username \"$IDENTITY_CLIENT_ID\" --allow-no-subscriptions -o none\naz account set --subscription \"$SUBSCRIPTION_ID\" -o none 2>/dev/null || true\nif ! command -v git >/dev/null 2>&1; then (apk add --no-cache git 2>/dev/null) || (apt-get update -y && apt-get install -y git); fi\nrm -rf /tmp/src\necho \"fetching $ONEGRID_REPO ($ONEGRID_REF)\"\ngit init -q /tmp/src\ngit -C /tmp/src remote add origin \"$ONEGRID_REPO\"\ngit -C /tmp/src fetch -q --depth 1 origin \"$ONEGRID_REF\"\ngit -C /tmp/src checkout -q FETCH_HEAD\ncd /tmp/src/planetary-computer-pro-poc\necho \"building aurora-pipeline:$IMAGE_TAG into $ACR_NAME (ACR Task)\"\naz acr build -r \"$ACR_NAME\" -t \"aurora-pipeline:$IMAGE_TAG\" aurora\necho \"done\"\n"
+              },
+              "dependsOn": [
+                "[extensionResourceId(resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName')), 'Microsoft.Authorization/roleAssignments', guid(resourceId('Microsoft.ContainerRegistry/registries', parameters('auroraAcrName')), parameters('auroraJobIdentityName'), parameters('acrContributorRoleId')))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName'))]",
+              "name": "[guid(resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), parameters('auroraJobIdentityName'), parameters('storageBlobDataContributorRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('storageBlobDataContributorRoleId'))]",
+                "principalId": "[if(parameters('deployAuroraJob'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.Authorization/roleAssignments",
+              "apiVersion": "2022-04-01",
+              "scope": "[resourceId('Microsoft.MachineLearningServices/workspaces', parameters('amlWorkspaceName'))]",
+              "name": "[guid(resourceId('Microsoft.MachineLearningServices/workspaces', parameters('amlWorkspaceName')), parameters('auroraJobIdentityName'), parameters('azureMLDataScientistRoleId'))]",
+              "properties": {
+                "roleDefinitionId": "[subscriptionResourceId('Microsoft.Authorization/roleDefinitions', parameters('azureMLDataScientistRoleId'))]",
+                "principalId": "[if(parameters('deployAuroraJob'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')), '2023-01-31').principalId, '')]",
+                "principalType": "ServicePrincipal"
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName'))]"
+              ]
+            },
+            {
+              "type": "Microsoft.App/jobs",
+              "apiVersion": "2024-03-01",
+              "name": "[parameters('auroraJobName')]",
+              "location": "[parameters('location')]",
+              "identity": {
+                "type": "UserAssigned",
+                "userAssignedIdentities": {
+                  "[format('{0}', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')))]": {}
+                }
+              },
+              "properties": {
+                "environmentId": "[resourceId('Microsoft.App/managedEnvironments', parameters('containerAppsEnvName'))]",
+                "configuration": {
+                  "triggerType": "Schedule",
+                  "replicaTimeout": 3600,
+                  "replicaRetryLimit": 1,
+                  "scheduleTriggerConfig": {
+                    "cronExpression": "[parameters('auroraJobCron')]",
+                    "parallelism": 1,
+                    "replicaCompletionCount": 1
+                  },
+                  "registries": "[if(parameters('auroraJobUsesAcr'), createArray(createObject('server', parameters('auroraJobRegistryServer'), 'identity', resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')))), createArray())]"
+                },
+                "template": {
+                  "containers": [
+                    {
+                      "name": "aurora-pipeline",
+                      "image": "[parameters('auroraJobImageRef')]",
+                      "resources": {
+                        "cpu": "[json('2.0')]",
+                        "memory": "4Gi"
+                      },
+                      "env": [
+                        {
+                          "name": "AZURE_CLIENT_ID",
+                          "value": "[if(parameters('deployAuroraJob'), reference(resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName')), '2023-01-31').clientId, '')]"
+                        },
+                        {
+                          "name": "AURORA_ENDPOINT",
+                          "value": "[if(parameters('deployAuroraModel'), reference(resourceId('Microsoft.MachineLearningServices/workspaces/onlineEndpoints', parameters('amlWorkspaceName'), parameters('auroraEndpointName')), '2023-10-01').scoringUri, '')]"
+                        },
+                        {
+                          "name": "INITIAL_CONDITION_SOURCE",
+                          "value": "gfs"
+                        },
+                        {
+                          "name": "AURORA_NUM_STEPS",
+                          "value": "20"
+                        },
+                        {
+                          "name": "DETECTION_BBOX",
+                          "value": "-160,7,-55,62"
+                        },
+                        {
+                          "name": "AURORA_BLOB_ACCOUNT_URL",
+                          "value": "[if(parameters('deploySampleStorage'), reference(resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), '2023-05-01').primaryEndpoints.blob, '')]"
+                        },
+                        {
+                          "name": "AURORA_BLOB_CONTAINER",
+                          "value": "[parameters('auroraChannelContainerName')]"
+                        },
+                        {
+                          "name": "OUTPUT_CONTAINER_URL",
+                          "value": "[if(parameters('deploySampleStorage'), format('{0}{1}', reference(resourceId('Microsoft.Storage/storageAccounts', parameters('sampleStorageName')), '2023-05-01').primaryEndpoints.blob, parameters('modelOutputsContainerName')), '')]"
+                        },
+                        {
+                          "name": "OUTPUT_BLOB_NAME",
+                          "value": "weather-events.json"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              },
+              "dependsOn": [
+                "[resourceId('Microsoft.Resources/deploymentScripts', format('{0}-aurora-image-build', parameters('namePrefix')))]",
+                "[resourceId('Microsoft.ManagedIdentity/userAssignedIdentities', parameters('auroraJobIdentityName'))]",
+                "[resourceId('Microsoft.App/managedEnvironments', parameters('containerAppsEnvName'))]"
+              ]
+            }
+          ]
+        }
+      },
+      "dependsOn": [
+        "auroraWorkspaceModule",
+        "sampleStorageModule",
+        "scriptStorage"
       ]
     }
   },

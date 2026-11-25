@@ -86,11 +86,16 @@ def normalize_name(name: object) -> str:
 
 
 def _resource_id_key(expr: str) -> tuple[str, str] | None:
-    """Parse "[resourceId('Type', a, b)]" (as written in dependsOn) into (type, normalized name)."""
-    match = re.fullmatch(r"\[resourceId\((.*)\)\]", expr.strip(), re.S)
+    """Parse a dependsOn ID expression into (type, normalized name).
+
+    Handles "[resourceId('Type', a, b)]" and, for extension resources such as role
+    assignments, "[extensionResourceId(scope, 'Type', name)]" (the scope is dropped)."""
+    match = re.fullmatch(r"\[(resourceId|extensionResourceId)\((.*)\)\]", expr.strip(), re.S)
     if not match:
         return None
-    parts = _split_args(match.group(1))
+    parts = _split_args(match.group(2))
+    if match.group(1) == "extensionResourceId":
+        parts = parts[1:]
     if not parts:
         return None
     return _term(parts[0]), "/".join(_term(p) for p in parts[1:])
