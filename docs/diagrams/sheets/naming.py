@@ -12,8 +12,9 @@ import re
 from diagram_engine import Sheet
 
 LABEL = "Resource naming"
-SUMMARY = ("Every resource main.bicep and the provisioner create, with name patterns resolved from the "
-           "template, and a recommended split into resource groups by lifecycle")
+SUMMARY = ("Every resource main.bicep and the provisioner create, with the default and the opt-in "
+           "Cloud Adoption Framework name patterns resolved from the template, and a recommended "
+           "split into resource groups by lifecycle")
 
 ROOT = Path(__file__).resolve().parents[3]
 BICEP = ROOT / "planetary-computer-pro-poc" / "deploy" / "azure" / "main.bicep"
@@ -99,8 +100,19 @@ PLACEHOLDERS = {
     "<unique12>": "<unique12> = first 12 characters of <unique>",
     "<run>": "<run> = 13 characters of uniqueString(resourceGroup().id, deploymentToken); new each deployment",
 }
+# caf placeholders: what the right panel's names are built from.
+CAF_PLACEHOLDERS = {
+    "cafPrefix": "<prefix>",
+    "environmentType": "<env>",
+    "regionCode": "<region>",
+    "cafToken": "<token>",
+}
+CAF_LEGEND = ["caf names: <prefix> = workloadPrefix (2 to 5 characters), <env> = dev, test or prod",
+              "<region> = code from variables/locations.json (weu, eus, ncus, ...)",
+              "<token> = 4 characters of uniqueString, stable per resource group"]
 
-# Recommended resource groups (illustrative CAF-style names) and where each resource moves.
+# Recommended resource groups and where each resource moves. The resource names in the right panel
+# are the template's own caf names; the group split is a recommendation the template doesn't deploy.
 ENTERPRISE_RGS = (
     ("app", "Web front end; changes with each app release"),
     ("ai", "Model account and deployments; quota-bound"),
@@ -236,10 +248,18 @@ class Bicep:
                     self.resources.append(r)
             self.resources.sort(key=lambda r: r["position"])
 
+    mode = "legacy"   # which branch of `isCaf ? <caf> : <legacy>` names resolve to
+
     def resolve(self, expr):
         """Readable pattern for a Bicep string expression."""
         e = expr.strip()
+        while e.startswith("(") and e.endswith(")") and _split_top(e[1:-1], ")") == [e[1:-1]]:
+            e = e[1:-1].strip()
+        if self.mode == "caf" and e in CAF_PLACEHOLDERS:
+            return CAF_PLACEHOLDERS[e]
         if t := _ternary(e):
+            if t[0] == "isCaf":
+                return self.resolve(t[1] if self.mode == "caf" else t[2])
             return self.resolve(t[1])
         if e.startswith("'") and e.endswith("'"):
             return self._interpolate(e[1:-1])
@@ -306,6 +326,9 @@ def template_resources():
             parent = by_symbol[parent]["parent"]
         r["display_parent"] = parent
         r["pattern"] = bicep.resolve(r["name"])
+        bicep.mode = "caf"
+        r["caf_pattern"] = bicep.resolve(r["name"])
+        bicep.mode = "legacy"
         r["alt"] = bicep.alternative(r["name"])
         group, purpose = PURPOSE.get(r["symbol"], ("deploy", r["type"].split("/")[-1]))
         if r["alt"]:
@@ -360,19 +383,20 @@ def build():
         "onegrid-reference-naming",
         "OneGrid · resource organization and naming",
         "OneGrid resource organization and naming",
-        "Every resource the baseline template and its provisioner create, with name patterns resolved from "
-        "main.bicep, and a recommended split into resource groups by lifecycle.",
+        "Every resource the template and its provisioner create, with the default and the opt-in CAF name "
+        "patterns resolved from main.bicep, and a recommended split into resource groups by lifecycle.",
         width=1800, height=1700, style="learn",
     )
-    s.footnote = ("Left: names as main.bicep and the provisioner resolve them. Right: a recommendation with "
-                  "illustrative Cloud Adoption Framework names; the template does not deploy it.")
+    s.footnote = ("Left: the default names (namingConvention = legacy) as main.bicep and the provisioner resolve "
+                  "them. Right: the template's opt-in Cloud Adoption Framework names (namingConvention = caf), "
+                  "grouped as we recommend for enterprise deployments; the template deploys one group.")
 
     # ----- Left: as deployed ------------------------------------------------------------------------
     entries = [(0, "sub", "OneGrid workload subscription", "Subscription that holds the OneGrid resource group", None),
                (1, "rg", "<resource group you choose>", "All OneGrid Azure resources", None)]
     entries += [(2 + r["depth"], "res", r["pattern"], r["purpose"], r["icon"]) for r in resources]
     bottom = TOP + len(entries) * ROW + 12
-    s.app("as-deployed", LX, 100, LR - LX, bottom - 100, "As deployed by the baseline template",
+    s.app("as-deployed", LX, 100, LR - LX, bottom - 100, "Default names (namingConvention = legacy)",
           note=f"main.bicep, {len(resources)} resources in one resource group")
     rows(s, "l", LX, LR, LP, TOP, entries)
 
@@ -396,12 +420,12 @@ def build():
             gaps.append(len(entries))
         entries.append((1, "rg", f"rg-onegrid-<env>-<region>-{key}", purpose, None))
         for r in resources:
-            target, name = ENTERPRISE[r["symbol"]]
+            target, name = ENTERPRISE[r["symbol"]][0], r["caf_pattern"]
             if target == key:
                 entries.append((2 + (r["depth"] if r["display_parent"] in by_symbol and
                                      ENTERPRISE[r["display_parent"]][0] == key else 0),
                                 "res", name, r["purpose"].split("; ")[0], r["icon"]))
-    entries.append((1, "res", "workload, env, owner, costCenter", "Tags on every resource group; Policy inherits them",
+    entries.append((1, "res", "workload, environment, + tags", "Tags on every resource; with caf, workload and environment",
                     "policy"))
     gaps.append(len(entries) - 1)
     y, right_rows = TOP, []
@@ -411,8 +435,8 @@ def build():
         right_rows.append((y, entry))
         y += ROW
     right_bottom = y + 12
-    s.app("recommended", RX, 100, RR - RX, right_bottom - 100, "Enterprise recommendation",
-          note="illustrative names, not deployed by the template")
+    s.app("recommended", RX, 100, RR - RX, right_bottom - 100, "Opt-in names (namingConvention = caf)",
+          note="the template's caf names; the group split is a recommendation")
     for i, (ry, (depth, kind, name, purpose, icon)) in enumerate(right_rows):
         x = RX + 20 + depth * INDENT
         s.row(f"r-{i}", x, ry, kind, name, purpose, icon, name_w=RP - x - 34, purpose_w=RR - 16 - RP)
@@ -430,7 +454,7 @@ def build():
     lines += [f"Parsed {total} declarations; {len(skipped)} skipped (role assignments, blob service, Microsoft Graph)",
               "pi-events-stream (Eventstream) is published separately, not by the provisioner",
               "Purposes ending in '· if ...' are off in the portal's default selection",
-              "Recommendation: <env> = dev, test or prod; <region> = short code such as weu"]
+              *CAF_LEGEND]
     s.note("inputs", RX, right_bottom + 30, RR - RX, "Example inputs used for the patterns", lines)
     s.height = max(fabric_bottom, s.item("inputs").y + s.item("inputs").h) + 60
     return s

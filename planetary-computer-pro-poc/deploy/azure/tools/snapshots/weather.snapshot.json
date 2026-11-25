@@ -5,7 +5,8 @@
       "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
       "name": "pcpro-ingest-identity",
       "apiVersion": "2023-01-31",
-      "location": "northcentralus"
+      "location": "northcentralus",
+      "tags": {}
     },
     {
       "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e",
@@ -70,21 +71,20 @@
       }
     },
     {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity",
-      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
-      "name": "pcpro-aurora-job-identity",
-      "apiVersion": "2023-01-31",
-      "location": "northcentralus"
-    },
-    {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Insights/components/pcpro-ai-ypg5q33h",
-      "type": "Microsoft.Insights/components",
-      "name": "pcpro-ai-ypg5q33h",
-      "apiVersion": "2020-02-02",
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproamlypg5q33hxbt3",
+      "type": "Microsoft.Storage/storageAccounts",
+      "name": "pcproamlypg5q33hxbt3",
+      "apiVersion": "2023-05-01",
       "location": "northcentralus",
-      "kind": "web",
+      "sku": {
+        "name": "Standard_LRS"
+      },
+      "kind": "StorageV2",
+      "tags": {},
       "properties": {
-        "Application_Type": "web"
+        "allowBlobPublicAccess": false,
+        "minimumTlsVersion": "TLS1_2",
+        "supportsHttpsTrafficOnly": true
       }
     },
     {
@@ -93,6 +93,7 @@
       "name": "pcpro-kv-m56ree7jpqkcm",
       "apiVersion": "2023-07-01",
       "location": "northcentralus",
+      "tags": {},
       "properties": {
         "tenantId": "00000000-0000-0000-0000-000000000002",
         "sku": {
@@ -105,19 +106,15 @@
       }
     },
     {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproamlypg5q33hxbt3",
-      "type": "Microsoft.Storage/storageAccounts",
-      "name": "pcproamlypg5q33hxbt3",
-      "apiVersion": "2023-05-01",
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Insights/components/pcpro-ai-ypg5q33h",
+      "type": "Microsoft.Insights/components",
+      "name": "pcpro-ai-ypg5q33h",
+      "apiVersion": "2020-02-02",
       "location": "northcentralus",
-      "sku": {
-        "name": "Standard_LRS"
-      },
-      "kind": "StorageV2",
+      "kind": "web",
+      "tags": {},
       "properties": {
-        "allowBlobPublicAccess": false,
-        "minimumTlsVersion": "TLS1_2",
-        "supportsHttpsTrafficOnly": true
+        "Application_Type": "web"
       }
     },
     {
@@ -129,6 +126,7 @@
       "identity": {
         "type": "SystemAssigned"
       },
+      "tags": {},
       "properties": {
         "friendlyName": "pcpro-aml-ypg5q33h",
         "applicationInsights": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Insights/components/pcpro-ai-ypg5q33h",
@@ -145,9 +143,49 @@
       "identity": {
         "type": "SystemAssigned"
       },
+      "tags": {},
       "properties": {
         "authMode": "AADToken"
       }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.OperationalInsights/workspaces/pcpro-logs-ypg5q33h",
+      "type": "Microsoft.OperationalInsights/workspaces",
+      "name": "pcpro-logs-ypg5q33h",
+      "apiVersion": "2023-09-01",
+      "location": "northcentralus",
+      "tags": {},
+      "properties": {
+        "sku": {
+          "name": "PerGB2018"
+        },
+        "retentionInDays": 30
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.App/managedEnvironments/pcpro-cae-ypg5q33h",
+      "type": "Microsoft.App/managedEnvironments",
+      "name": "pcpro-cae-ypg5q33h",
+      "apiVersion": "2024-03-01",
+      "location": "northcentralus",
+      "tags": {},
+      "properties": {
+        "appLogsConfiguration": {
+          "destination": "log-analytics",
+          "logAnalyticsConfiguration": {
+            "customerId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.OperationalInsights/workspaces/pcpro-logs-ypg5q33h', '2023-09-01').customerId]",
+            "sharedKey": "[listKeys('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.OperationalInsights/workspaces/pcpro-logs-ypg5q33h', '2023-09-01').primarySharedKey]"
+          }
+        }
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity",
+      "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
+      "name": "pcpro-aurora-job-identity",
+      "apiVersion": "2023-01-31",
+      "location": "northcentralus",
+      "tags": {}
     },
     {
       "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ContainerRegistry/registries/pcproacrypg5q33h",
@@ -158,8 +196,20 @@
       "sku": {
         "name": "Basic"
       },
+      "tags": {},
       "properties": {
         "adminUserEnabled": false
+      }
+    },
+    {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ContainerRegistry/registries/pcproacrypg5q33h/providers/Microsoft.Authorization/roleAssignments/29b75b7a-d81b-593e-8809-1805dfad2590",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "name": "29b75b7a-d81b-593e-8809-1805dfad2590",
+      "apiVersion": "2022-04-01",
+      "properties": {
+        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/7f951dda-4ed3-4680-a7ca-43fe172d538d",
+        "principalId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity', '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
       }
     },
     {
@@ -186,6 +236,7 @@
           "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity": {}
         }
       },
+      "tags": {},
       "properties": {
         "azCliVersion": "2.62.0",
         "retentionInterval": "P1D",
@@ -222,32 +273,25 @@
       }
     },
     {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.OperationalInsights/workspaces/pcpro-logs-ypg5q33h",
-      "type": "Microsoft.OperationalInsights/workspaces",
-      "name": "pcpro-logs-ypg5q33h",
-      "apiVersion": "2023-09-01",
-      "location": "northcentralus",
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e/providers/Microsoft.Authorization/roleAssignments/645f2c1f-72ed-503d-8e86-157e89fe564e",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "name": "645f2c1f-72ed-503d-8e86-157e89fe564e",
+      "apiVersion": "2022-04-01",
       "properties": {
-        "sku": {
-          "name": "PerGB2018"
-        },
-        "retentionInDays": 30
+        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/ba92f5b4-2d11-453d-a403-e96b0029c9fe",
+        "principalId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity', '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
       }
     },
     {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.App/managedEnvironments/pcpro-cae-ypg5q33h",
-      "type": "Microsoft.App/managedEnvironments",
-      "name": "pcpro-cae-ypg5q33h",
-      "apiVersion": "2024-03-01",
-      "location": "northcentralus",
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.MachineLearningServices/workspaces/pcpro-aml-ypg5q33h/providers/Microsoft.Authorization/roleAssignments/63795822-feaf-5538-81cc-11980e7233c1",
+      "type": "Microsoft.Authorization/roleAssignments",
+      "name": "63795822-feaf-5538-81cc-11980e7233c1",
+      "apiVersion": "2022-04-01",
       "properties": {
-        "appLogsConfiguration": {
-          "destination": "log-analytics",
-          "logAnalyticsConfiguration": {
-            "customerId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.OperationalInsights/workspaces/pcpro-logs-ypg5q33h', '2023-09-01').customerId]",
-            "sharedKey": "[listKeys('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.OperationalInsights/workspaces/pcpro-logs-ypg5q33h', '2023-09-01').primarySharedKey]"
-          }
-        }
+        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/f6c7c914-8db3-469d-8ca1-694a8f32e121",
+        "principalId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity', '2023-01-31').principalId]",
+        "principalType": "ServicePrincipal"
       }
     },
     {
@@ -262,6 +306,7 @@
           "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity": {}
         }
       },
+      "tags": {},
       "properties": {
         "environmentId": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.App/managedEnvironments/pcpro-cae-ypg5q33h",
         "configuration": {
@@ -342,43 +387,11 @@
         "name": "Default",
         "capacity": 1
       },
+      "tags": {},
       "properties": {
         "endpointComputeType": "Managed",
         "model": "azureml://registries/azureml/models/Aurora/versions/4",
         "instanceType": "Standard_NC24ads_A100_v4"
-      }
-    },
-    {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ContainerRegistry/registries/pcproacrypg5q33h/providers/Microsoft.Authorization/roleAssignments/29b75b7a-d81b-593e-8809-1805dfad2590",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "name": "29b75b7a-d81b-593e-8809-1805dfad2590",
-      "apiVersion": "2022-04-01",
-      "properties": {
-        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/7f951dda-4ed3-4680-a7ca-43fe172d538d",
-        "principalId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity', '2023-01-31').principalId]",
-        "principalType": "ServicePrincipal"
-      }
-    },
-    {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e/providers/Microsoft.Authorization/roleAssignments/645f2c1f-72ed-503d-8e86-157e89fe564e",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "name": "645f2c1f-72ed-503d-8e86-157e89fe564e",
-      "apiVersion": "2022-04-01",
-      "properties": {
-        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/ba92f5b4-2d11-453d-a403-e96b0029c9fe",
-        "principalId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity', '2023-01-31').principalId]",
-        "principalType": "ServicePrincipal"
-      }
-    },
-    {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.MachineLearningServices/workspaces/pcpro-aml-ypg5q33h/providers/Microsoft.Authorization/roleAssignments/63795822-feaf-5538-81cc-11980e7233c1",
-      "type": "Microsoft.Authorization/roleAssignments",
-      "name": "63795822-feaf-5538-81cc-11980e7233c1",
-      "apiVersion": "2022-04-01",
-      "properties": {
-        "roleDefinitionId": "/subscriptions/00000000-0000-0000-0000-000000000001/providers/Microsoft.Authorization/roleDefinitions/f6c7c914-8db3-469d-8ca1-694a8f32e121",
-        "principalId": "[reference('/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-aurora-job-identity', '2023-01-31').principalId]",
-        "principalType": "ServicePrincipal"
       }
     }
   ],

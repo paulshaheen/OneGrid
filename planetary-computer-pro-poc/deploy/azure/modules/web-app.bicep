@@ -8,6 +8,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param chatAgentAppName string
 param chatAgentAppServiceSku string
 param chatAgentPlanName string
@@ -33,6 +35,7 @@ resource sampleStorage 'Microsoft.Storage/storageAccounts@2023-05-01' existing =
 resource chatAgentPlan 'Microsoft.Web/serverfarms@2023-12-01' = {
   name: chatAgentPlanName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Web/serverfarms'] ?? {})
   kind: 'linux'
   sku: {
     name: chatAgentAppServiceSku
@@ -45,6 +48,7 @@ resource chatAgentPlan 'Microsoft.Web/serverfarms@2023-12-01' = {
 resource chatAgentSite 'Microsoft.Web/sites@2023-12-01' = {
   name: chatAgentAppName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Web/sites'] ?? {})
   kind: 'app,linux'
   identity: {
     type: 'SystemAssigned'

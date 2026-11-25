@@ -8,6 +8,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param fabricCapacityAdmin string
 param fabricCapacityName string
 param fabricCapacitySku string
@@ -25,6 +27,7 @@ resource fabricPlaneIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2
 resource fabricCapacity 'Microsoft.Fabric/capacities@2023-11-01' = {
   name: fabricCapacityName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Fabric/capacities'] ?? {})
   sku: {
     name: fabricCapacitySku
     tier: 'Fabric'

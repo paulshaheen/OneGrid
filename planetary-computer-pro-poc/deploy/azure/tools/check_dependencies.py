@@ -196,9 +196,9 @@ def _add_template(graph: Graph, template: dict, module: str | None, inherited: s
 # ----------------------------------------------------------------------------- rules
 
 SCRIPTS = "Microsoft.Resources/deploymentScripts"
-APP_SCRIPT = "{namePrefix}-onegrid-provision-app"
-FABRIC_SCRIPT = "{namePrefix}-onegrid-provision-fabric"
-IMAGE_BUILD = "{namePrefix}-aurora-image-build"
+APP_SCRIPT = "{appProvisionScriptName}"
+FABRIC_SCRIPT = "{fabricProvisionScriptName}"
+IMAGE_BUILD = "{auroraImageBuildScriptName}"
 
 # The Aurora chain and the other slow or quota-bound resources the provisioners must not wait for.
 AURORA_AND_MODEL = (

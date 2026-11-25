@@ -5,23 +5,8 @@
       "type": "Microsoft.ManagedIdentity/userAssignedIdentities",
       "name": "pcpro-ingest-identity",
       "apiVersion": "2023-01-31",
-      "location": "westeurope"
-    },
-    {
-      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Orbital/geoCatalogs/pcproypg5q33hxbt3e",
-      "type": "Microsoft.Orbital/geoCatalogs",
-      "name": "pcproypg5q33hxbt3e",
-      "apiVersion": "2026-04-15",
       "location": "westeurope",
-      "identity": {
-        "type": "UserAssigned",
-        "userAssignedIdentities": {
-          "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-ingest-identity": {}
-        }
-      },
-      "properties": {
-        "tier": "Basic"
-      }
+      "tags": {}
     },
     {
       "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Storage/storageAccounts/pcproypg5q33hxbt3e",
@@ -77,6 +62,23 @@
       }
     },
     {
+      "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.Orbital/geoCatalogs/pcproypg5q33hxbt3e",
+      "type": "Microsoft.Orbital/geoCatalogs",
+      "name": "pcproypg5q33hxbt3e",
+      "apiVersion": "2026-04-15",
+      "location": "westeurope",
+      "identity": {
+        "type": "UserAssigned",
+        "userAssignedIdentities": {
+          "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.ManagedIdentity/userAssignedIdentities/pcpro-ingest-identity": {}
+        }
+      },
+      "tags": {},
+      "properties": {
+        "tier": "Basic"
+      }
+    },
+    {
       "id": "/subscriptions/00000000-0000-0000-0000-000000000001/resourceGroups/rg-onegrid-snapshot/providers/Microsoft.CognitiveServices/accounts/pcpro-oai-ypg5q33hxbt3e",
       "type": "Microsoft.CognitiveServices/accounts",
       "name": "pcpro-oai-ypg5q33hxbt3e",
@@ -86,6 +88,7 @@
         "name": "S0"
       },
       "kind": "OpenAI",
+      "tags": {},
       "properties": {
         "customSubDomainName": "pcpro-oai-ypg5q33hxbt3e",
         "publicNetworkAccess": "Enabled"

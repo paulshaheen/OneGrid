@@ -8,6 +8,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param auroraChannelContainerName string
 param deployAuroraJob bool
 param deployOneGridAppEffective bool
@@ -24,12 +26,13 @@ param storageExemptTags object
 resource ingestIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: ingestIdentityName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.ManagedIdentity/userAssignedIdentities'] ?? {})
 }
 
 resource sampleStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: sampleStorageName
   location: location
-  tags: storageExemptTags
+  tags: union(baseTags, tagsByResource[?'Microsoft.Storage/storageAccounts'] ?? {}, storageExemptTags)
   sku: {
     name: 'Standard_LRS'
   }

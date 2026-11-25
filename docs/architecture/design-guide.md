@@ -298,25 +298,40 @@ policy before you use them outside evaluation.
 
 #### Resource organization and naming
 
-<a href="../diagrams/onegrid-reference-naming.svg"><picture><source media="(prefers-color-scheme: dark)" srcset="../diagrams/onegrid-reference-naming-dark.png"><img alt="OneGrid resource organization and naming. Left: the 28 resources the baseline template declares in one resource group, with their pcpro name patterns, and the items the provisioner creates in the OneGrid Fabric workspace. Right: an illustrative enterprise recommendation that splits the resources into app, ai, weather, geo, data, monitor, and deploy resource groups per environment and region, tagged with workload, env, owner, and costCenter." src="../diagrams/onegrid-reference-naming.png"></picture></a>
+<a href="../diagrams/onegrid-reference-naming.svg"><picture><source media="(prefers-color-scheme: dark)" srcset="../diagrams/onegrid-reference-naming-dark.png"><img alt="OneGrid resource organization and naming. Left: the 28 resources the template declares in one resource group, with their default pcpro name patterns, and the items the provisioner creates in the OneGrid Fabric workspace. Right: the template's opt-in Cloud Adoption Framework names, such as app-prefix-env-region-token, grouped into a recommended split of app, ai, weather, geo, data, monitor, and deploy resource groups per environment and region." src="../diagrams/onegrid-reference-naming.png"></picture></a>
 
 [Download SVG](../diagrams/onegrid-reference-naming.svg) |
 [Download the draw.io file](../diagrams/onegrid-architecture.drawio) |
 [Diagram source](../diagrams/sheets/naming.py)
 
-The left side is what the baseline template declares, read from `main.bicep` when the
-diagram is built. The template targets one resource group and declares 28 resources there:
-24 resources and 4 Blob containers. Names combine the fixed prefix `pcpro` with
-`uniqueString(resourceGroup().id)`, so they're stable per resource group and a redeployment
-reuses them. Two names behave differently:
+The template targets one resource group and declares 28 resources there: 24 resources and
+4 Blob containers. The diagram reads them from `main.bicep` and its modules when it's built.
+The `namingConvention` parameter chooses between two sets of names:
 
-- GeoCatalog and the sample storage account both resolve to `pcpro<unique>`. They're
-  different resource types, so the names don't collide, but inventory and cost reports
-  show the same name twice. Set `geoCatalogName` to give the catalog its own name.
-- The Key Vault for the Azure Machine Learning workspace is named `pcpro-kv-<run>`, where
-  `<run>` derives from `deploymentToken` (`utcNow()`). Each deployment generates a new
-  name, which avoids collisions with soft-deleted vaults but means you can't predict the
-  name in inventory or policy.
+- **`legacy` (the default), on the left.** Names combine the fixed prefix `pcpro` with
+  `uniqueString(resourceGroup().id)`, so they're stable per resource group and a
+  redeployment reuses them. Existing environments keep this convention, so a redeployment
+  updates them in place. Two names behave differently:
+  - GeoCatalog and the sample storage account both resolve to `pcpro<unique>`. They're
+    different resource types, so the names don't collide, but inventory and cost reports
+    show the same name twice. Set `geoCatalogName` to give the catalog its own name.
+  - The Key Vault for the Azure Machine Learning workspace is named `pcpro-kv-<run>`, where
+    `<run>` derives from `deploymentToken` (`utcNow()`). Each deployment generates a new
+    name, which avoids collisions with soft-deleted vaults but means you can't predict the
+    name in inventory or policy.
+- **`caf`, on the right.** Names follow the Cloud Adoption Framework pattern
+  `<type>-<prefix>-<env>-<region>`, from `workloadPrefix`, `environmentType`, and a region
+  code from [`variables/locations.json`](../../planetary-computer-pro-poc/deploy/azure/variables/locations.json).
+  Names that Azure requires to be globally unique add a four-character token that is
+  stable per resource group. Storage accounts, the registry, the capacity, and the
+  GeoCatalog use the compact form without hyphens. Every name is distinct, and the Key
+  Vault name is stable. If you delete the resource group and deploy again with the same
+  name, purge the soft-deleted vault first. With `caf`, the default Fabric workspace name
+  becomes `OneGrid-<prefix>-<env>`, so two deployments in one tenant don't share a
+  workspace. CI checks every `caf` name against its length limit at the longest inputs.
+
+Switching an existing environment from `legacy` to `caf` deploys a second set of resources;
+it doesn't rename the existing ones. Choose the convention before the first deployment.
 
 Every resource is conditional on the component selection. The portal's default selection
 is the baseline: GeoCatalog, sample storage, Microsoft Foundry, the Fabric plane, the web
@@ -327,10 +342,10 @@ the OneGrid workspace (`fabricWorkspaceName`) with `lh_poc`, `pi-realtime-eventh
 `OneGridModelImport`, `OneGridOntology`, `OneGridOntologyAgent`, and, when a storage
 connection is supplied or created, the `pcp_model_outputs` shortcut.
 
-The right side is an enterprise recommendation with illustrative names; the template
-doesn't deploy it. It uses one subscription per environment (`sub-onegrid-<env>`) and
-splits resources into resource groups by lifecycle and owner, with Cloud Adoption Framework
-abbreviations:
+The right side also shows how we recommend splitting the resources for an enterprise
+deployment. The template deploys one resource group; implement the split in your own IaC if
+you need it. The recommendation uses one subscription per environment (`sub-onegrid-<env>`)
+and separates resources into resource groups by lifecycle and owner:
 
 | Resource group | Contents | Reason to separate |
 | --- | --- | --- |
@@ -342,10 +357,13 @@ abbreviations:
 | `rg-onegrid-<env>-<region>-monitor` | Application Insights and Log Analytics | Owned by operations |
 | `rg-onegrid-<env>-<region>-deploy` | Provisioner identity, deployment scripts, and script storage | Deployment-time privilege, kept apart from runtime |
 
-Apply the tags `workload`, `env`, `owner`, and `costCenter` to every resource group so
-Azure Policy and cost reports can use them. The template is scoped to one resource group
-and sets no tags apart from the optional storage policy-exemption tag, so implement the
-split and the tags in your own IaC.
+Tag every resource so Azure Policy and cost reports can use the tags. The template applies
+`tags` to every resource that supports tags, and `tagsByResource` adds tags per resource
+type, in the shape the portal's tag control returns. With `caf` naming, the template also
+adds `workload` and `environment` tags. The storage accounts keep the optional
+policy-exemption tag. The provisioner passes the same tags to the resources it creates
+itself, and it merges its own `onegrid-deploy` and `onegrid-workspace` tags into the
+resource group instead of replacing the group's tags.
 
 ### Deployment steps
 

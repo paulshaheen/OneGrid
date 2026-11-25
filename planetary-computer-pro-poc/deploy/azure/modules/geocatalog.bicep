@@ -7,6 +7,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param deploySampleStorage bool
 param effectiveGeoCatalogName string
 param geoCatalogTier string
@@ -20,6 +22,7 @@ resource ingestIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-0
 resource geoCatalog 'Microsoft.Orbital/geoCatalogs@2026-04-15' = {
   name: effectiveGeoCatalogName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Orbital/geoCatalogs'] ?? {})
   // Associate the ingestion managed identity so the managed-identity ingestion path
   // (bring-your-own-data) works without a manual portal step.
   identity: deploySampleStorage ? {

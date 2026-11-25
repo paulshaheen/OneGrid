@@ -191,6 +191,32 @@ param oneGridRef string = 'main'
 @description('URL of the historical data bundle (onegrid-data.zip) that the data seed (deployOneGridData) loads into the lakehouse and eventhouse. Pin a versioned release asset for repeatable deployments.')
 param oneGridDataBundleUrl string = 'https://github.com/paulshaheen/OneGrid/releases/latest/download/onegrid-data.zip'
 
+@description('Resource naming. legacy (the default) keeps the names earlier versions of this template used, so redeploying an existing environment updates it in place. caf builds Cloud Adoption Framework names, <type>-<workloadPrefix>-<environmentType>-<region>, with a short token where a name must be globally unique, and adds workload and environment tags. Switching an existing environment to caf deploys a second set of resources.')
+@allowed([
+  'legacy'
+  'caf'
+])
+param namingConvention string = 'legacy'
+
+@description('Workload prefix in caf names: 2 to 5 lowercase letters or numbers, starting with a letter. Choose one per workload and team, so that two deployments in one subscription use different names.')
+@minLength(2)
+@maxLength(5)
+param workloadPrefix string = 'og'
+
+@description('Environment in caf names and in the environment tag.')
+@allowed([
+  'dev'
+  'test'
+  'prod'
+])
+param environmentType string = 'dev'
+
+@description('Tags for every resource that supports them, for example {"costCenter": "1234", "owner": "grid-ops"}. With caf naming they merge over the workload and environment tags.')
+param tags object = {}
+
+@description('Tags per resource type, in the shape the portal tag control returns: {"Microsoft.Web/sites": {"tier": "web"}}. Merged over tags for resources of that type.')
+param tagsByResource object = {}
+
 @description('Internal: unique per-deployment seed (do not set manually). Used ONLY to keep the Aurora Key Vault name fresh on every deployment operation, because Key Vault soft-deletes for 90 days and a name derived only from the resource group id collides with a vault left over from an earlier failed/torn-down deployment into the same RG (ConflictError: "A vault with the same name already exists in deleted state").')
 param deploymentToken string = utcNow()
 
@@ -198,7 +224,26 @@ param deploymentToken string = utcNow()
 // Variables
 // ------------------------------------------------------------------------------------
 
-var namePrefix = 'pcpro'
+// Naming. legacy keeps the names earlier versions used; caf builds
+// <type>-<prefix>-<env>-<region> names, with a short token where a name must be globally unique
+// (storage, Key Vault, registry, Foundry, web app, GeoCatalog, capacity, endpoint). Every name
+// below reads `isCaf ? <caf> : <legacy>`; the legacy branch is unchanged.
+var isCaf = namingConvention == 'caf'
+var regionCodes = loadJsonContent('variables/locations.json')
+var regionCode = regionCodes[?location] ?? location
+var cafPrefix = toLower(workloadPrefix)
+var cafBase = '${cafPrefix}-${environmentType}-${regionCode}'
+var cafCompact = '${cafPrefix}${environmentType}${regionCode}'
+var cafToken = take(uniqueString(resourceGroup().id, cafPrefix, environmentType), 4)
+var namePrefix = isCaf ? cafBase : 'pcpro'
+
+// Tags. caf adds workload and environment tags; tags and tagsByResource merge over them. The
+// provisioner receives the same tags (ONEGRID_TAGS) for the resources it creates itself.
+var defaultTags = isCaf ? {
+  workload: 'onegrid'
+  environment: environmentType
+} : {}
+var baseTags = union(defaultTags, tags)
 
 // The OneGrid release this template belongs to. tools/prepare_release.py sets it when a
 // release is cut; 'dev' marks a template taken from a branch.
@@ -206,13 +251,13 @@ var releaseVersion = 'dev'
 // When no name is supplied (e.g. left blank in the portal form) generate a unique one
 // here in the template — uniqueString() is an ARM function and is not available in
 // createUiDefinition.json, so name generation must live in the template.
-var effectiveGeoCatalogName = empty(geoCatalogName) ? toLower('pcpro${uniqueString(resourceGroup().id)}') : geoCatalogName
-var sampleStorageName = toLower('pcpro${uniqueString(resourceGroup().id)}')
+var effectiveGeoCatalogName = empty(geoCatalogName) ? (isCaf ? 'geo${cafCompact}${cafToken}' : toLower('pcpro${uniqueString(resourceGroup().id)}')) : geoCatalogName
+var sampleStorageName = isCaf ? 'st${cafCompact}${cafToken}' : toLower('pcpro${uniqueString(resourceGroup().id)}')
 // Opt-out tag for storage policies (see exemptStorageFromPolicy) and the dedicated storage
 // account the deployment scripts use when that exemption is on.
 var storageExemptTags = exemptStorageFromPolicy ? { '${storagePolicyExemptionTagName}': storagePolicyExemptionTagValue } : {}
-var scriptStorageName = toLower('pcpro${uniqueString(resourceGroup().id)}scr')
-var ingestIdentityName = '${namePrefix}-ingest-identity'
+var scriptStorageName = isCaf ? 'st${cafCompact}${cafToken}ds' : toLower('pcpro${uniqueString(resourceGroup().id)}scr')
+var ingestIdentityName = isCaf ? 'id-${cafBase}-ingest' : '${namePrefix}-ingest-identity'
 var sampleContainerName = 'sample-assets'
 var onegridAppPackageContainerName = 'onegrid-app-package'
 // Runtime location of the web app package inside the private storage account. Built from the
@@ -236,21 +281,22 @@ var storageBlobDataContributorRoleId = 'ba92f5b4-2d11-453d-a403-e96b0029c9fe'
 var containerAppsJobsOperatorRoleId = 'b9a307c4-5aa3-4b52-ba60-2b17c136cd7b'
 
 // Microsoft Foundry agent.
-var openAiName = toLower('pcpro-oai-${uniqueString(resourceGroup().id)}')
+var openAiName = isCaf ? 'aif-${cafBase}-${cafToken}' : toLower('pcpro-oai-${uniqueString(resourceGroup().id)}')
 // Cognitive Services OpenAI User — key-less inference access.
 var cognitiveServicesOpenAiUserRoleId = '5e0bd9bd-7b93-4f28-af87-19fc36ad61bd'
 
 // Aurora managed-compute (Azure ML / Foundry) workspace + GPU endpoint.
 var amlSuffix = take(uniqueString(resourceGroup().id), 8)
-var amlWorkspaceName = 'pcpro-aml-${amlSuffix}'
-var amlStorageName = toLower('pcproaml${take(uniqueString(resourceGroup().id), 12)}')
+var amlWorkspaceName = isCaf ? 'mlw-${cafBase}' : 'pcpro-aml-${amlSuffix}'
+var amlStorageName = isCaf ? 'st${cafCompact}${cafToken}ml' : toLower('pcproaml${take(uniqueString(resourceGroup().id), 12)}')
 // NOT amlSuffix: Key Vault names are globally unique and soft-delete for 90 days, so a
 // name derived only from the (stable) resource group id collides with a soft-deleted
 // vault from a prior deploy/teardown of this same RG. Fold in deploymentToken so every
 // deployment operation gets a fresh name; everything else keeps the stable amlSuffix.
-var amlKeyVaultName = 'pcpro-kv-${take(uniqueString(resourceGroup().id, deploymentToken), 13)}'
-var amlApplicationInsightsName = 'pcpro-ai-${amlSuffix}'
-var auroraEndpointName = 'aurora-${amlSuffix}'
+// caf: a stable name. Redeploying after deleting the resource group needs the soft-deleted vault purged.
+var amlKeyVaultName = isCaf ? 'kv-${cafBase}-${cafToken}' : 'pcpro-kv-${take(uniqueString(resourceGroup().id, deploymentToken), 13)}'
+var amlApplicationInsightsName = isCaf ? 'appi-${cafBase}' : 'pcpro-ai-${amlSuffix}'
+var auroraEndpointName = isCaf ? 'mle-${cafBase}-${cafToken}' : 'aurora-${amlSuffix}'
 var auroraDeploymentName = 'aurora'
 var azureMLDataScientistRoleId = 'f6c7c914-8db3-469d-8ca1-694a8f32e121'
 // The GPU model deployment only runs when a model asset ID is supplied (it needs GPU
@@ -266,11 +312,11 @@ var deployAuroraDeployment = deployAuroraModel && !empty(effectiveAuroraModelAss
 // it deploys only when those are present. The template also provisions a dedicated
 // Azure Container Registry for the pipeline image (each deployment is self-contained —
 // no shared/external registry), and grants the job's identity AcrPull on it.
-var containerAppsEnvName = '${namePrefix}-cae-${amlSuffix}'
-var logAnalyticsName = '${namePrefix}-logs-${amlSuffix}'
-var auroraJobName = '${namePrefix}-aurora-job-${amlSuffix}'
-var auroraJobIdentityName = '${namePrefix}-aurora-job-identity'
-var auroraAcrName = toLower('pcproacr${amlSuffix}')
+var containerAppsEnvName = isCaf ? 'cae-${cafBase}' : '${namePrefix}-cae-${amlSuffix}'
+var logAnalyticsName = isCaf ? 'log-${cafBase}' : '${namePrefix}-logs-${amlSuffix}'
+var auroraJobName = isCaf ? 'caj-${cafBase}-aurora' : '${namePrefix}-aurora-job-${amlSuffix}'
+var auroraJobIdentityName = isCaf ? 'id-${cafBase}-aurorajob' : '${namePrefix}-aurora-job-identity'
+var auroraAcrName = isCaf ? 'cr${cafCompact}${cafToken}' : toLower('pcproacr${amlSuffix}')
 var acrPullRoleId = '7f951dda-4ed3-4680-a7ca-43fe172d538d'
 // Contributor — the in-template ACR build (az acr build) needs registries/scheduleRun/action
 // to queue the ACR Task; AcrPull/AcrPush do not include it. Scoped to the registry only.
@@ -293,7 +339,7 @@ var auroraJobRegistryServer = empty(auroraJobImage) ? '${auroraAcrName}.azurecr.
 // OneGrid Fabric plane (additive). The plane needs sample storage (for the model-outputs
 // container the OneLake shortcut targets), so it only engages when that is present.
 var deployFabricPlaneEffective = deployFabricPlane && deploySampleStorage
-var fabricPlaneIdentityName = '${namePrefix}-fabricplane-identity'
+var fabricPlaneIdentityName = isCaf ? 'id-${cafBase}-fabric' : '${namePrefix}-fabricplane-identity'
 // The OneGrid web app (Foundry + App Service) rides on top of the Fabric plane.
 var deployOneGridAppEffective = deployFabricPlaneEffective && deployOneGridApp
 // The chat/report web app (Azure App Service, Linux/Node) is a first-class ARM resource so
@@ -303,14 +349,14 @@ var deployOneGridAppEffective = deployFabricPlaneEffective && deployOneGridApp
 // derived from the resource group — stable per RG (redeploys reuse the same site) but
 // distinct across RGs/subscriptions. The computed name is passed to the provisioner
 // via CHAT_AGENT_APP_NAME so both sides agree (see onegrid-solution-provision.ps1).
-var chatAgentAppName = '${namePrefix}-onegrid-app-${uniqueString(resourceGroup().id)}'
-var chatAgentPlanName = '${chatAgentAppName}-plan'
+var chatAgentAppName = isCaf ? 'app-${cafBase}-${cafToken}' : '${namePrefix}-onegrid-app-${uniqueString(resourceGroup().id)}'
+var chatAgentPlanName = isCaf ? 'asp-${cafBase}' : '${chatAgentAppName}-plan'
 // GeoCatalog Administrator (data-plane) — lets the web app identity browse tenant STAC
 // collections/imagery under managed identity.
 var geoCatalogAdminRoleId = 'c9c97b9c-105d-4bb5-a2a7-7d15666c2484'
 // Optionally provision a Fabric capacity in-template instead of requiring an existing one.
 var createFabricCapacityEffective = deployFabricPlaneEffective && createFabricCapacity
-var fabricCapacityName = toLower('${namePrefix}${uniqueString(resourceGroup().id)}fab')
+var fabricCapacityName = isCaf ? 'fc${cafCompact}${cafToken}' : toLower('${namePrefix}${uniqueString(resourceGroup().id)}fab')
 // Optionally have the provisioner create the storage connection via workspace identity
 // (only when the caller didn't supply an existing connection id).
 var createFabricConnectionEffective = deployFabricPlaneEffective && createFabricConnection && empty(fabricConnectionId)
@@ -344,6 +390,12 @@ var ogFabricPhasesCsv = join(ogFabricPhases, ',')
 var ogPhasesCsv = join(concat(ogFabricPhases, ogAppPhases), ',')
 // The app-plane provisioner only makes sense when the web app is selected.
 var deployAppProvision = deployFabricPlaneEffective && deployOneGridApp
+var appProvisionScriptName = isCaf ? 'ds-${cafBase}-app' : '${namePrefix}-onegrid-provision-app'
+var fabricProvisionScriptName = isCaf ? 'ds-${cafBase}-fabric' : '${namePrefix}-onegrid-provision-fabric'
+var auroraImageBuildScriptName = isCaf ? 'ds-${cafBase}-image' : '${namePrefix}-aurora-image-build'
+// With caf naming, the default workspace name gets the prefix and environment, so two
+// deployments in one tenant don't share (and take over) one workspace.
+var effectiveFabricWorkspaceName = isCaf && fabricWorkspaceName == 'OneGrid' ? 'OneGrid-${cafPrefix}-${environmentType}' : fabricWorkspaceName
 
 // ------------------------------------------------------------------------------------
 // Core resource (optional): the Planetary Computer Pro GeoCatalog
@@ -352,6 +404,8 @@ var deployAppProvision = deployFabricPlaneEffective && deployOneGridApp
 module geoCatalogModule 'modules/geocatalog.bicep' = if (deployGeoCatalog) {
   name: take('${deployment().name}-geocatalog', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     deploySampleStorage: deploySampleStorage
     effectiveGeoCatalogName: effectiveGeoCatalogName
@@ -370,6 +424,8 @@ module geoCatalogModule 'modules/geocatalog.bicep' = if (deployGeoCatalog) {
 module sampleStorageModule 'modules/sample-storage.bicep' = if (deploySampleStorage) {
   name: take('${deployment().name}-sample-storage', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     auroraChannelContainerName: auroraChannelContainerName
     deployAuroraJob: deployAuroraJob
@@ -393,7 +449,7 @@ var deployScriptStorage = exemptStorageFromPolicy && (deployFabricPlaneEffective
 resource scriptStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = if (deployScriptStorage) {
   name: scriptStorageName
   location: location
-  tags: storageExemptTags
+  tags: union(baseTags, tagsByResource[?'Microsoft.Storage/storageAccounts'] ?? {}, storageExemptTags)
   sku: {
     name: 'Standard_LRS'
   }
@@ -414,6 +470,8 @@ var scriptStorageSettings = deployScriptStorage ? {
 module fabricIdentityModule 'modules/fabric-identity.bicep' = if (deployFabricPlaneEffective) {
   name: take('${deployment().name}-fabric-identity', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     createFabricConnectionEffective: createFabricConnectionEffective
     deployFabricPlaneEffective: deployFabricPlaneEffective
@@ -448,6 +506,8 @@ resource provisionerGraphRole 'Microsoft.Graph/appRoleAssignedTo@v1.0' = if (gra
 module fabricCapacityModule 'modules/fabric-capacity.bicep' = if (createFabricCapacityEffective) {
   name: take('${deployment().name}-fabric-capacity', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     fabricCapacityAdmin: fabricCapacityAdmin
     fabricCapacityName: fabricCapacityName
@@ -462,6 +522,8 @@ module fabricCapacityModule 'modules/fabric-capacity.bicep' = if (createFabricCa
 module webAppModule 'modules/web-app.bicep' = if (deployOneGridAppEffective) {
   name: take('${deployment().name}-web-app', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     chatAgentAppName: chatAgentAppName
     chatAgentAppServiceSku: chatAgentAppServiceSku
@@ -574,7 +636,7 @@ var provisionCommonEnv = [
   { name: 'IDENTITY_CLIENT_ID', value: deployFabricPlaneEffective ? fabricPlaneIdentity.properties.clientId : '' }
   { name: 'ONEGRID_REPO', value: oneGridRepoUrl }
   { name: 'ONEGRID_REF', value: oneGridRef }
-  { name: 'FABRIC_WORKSPACE', value: fabricWorkspaceName }
+  { name: 'FABRIC_WORKSPACE', value: effectiveFabricWorkspaceName }
   { name: 'FABRIC_CONNECTION_ID', value: fabricConnectionId }
   { name: 'PCP_CREATE_CONNECTION', value: string(createFabricConnectionEffective) }
   { name: 'PCP_STORAGE_ACCOUNT_NAME', value: sampleStorageName }
@@ -610,6 +672,8 @@ var provisionCommonEnv = [
   { name: 'REFRESH_SP_SECRET', secureValue: refreshServicePrincipalSecret }
   // Historical data bundle for the data phase (deployOneGridData).
   { name: 'ONEGRID_DATA_BUNDLE_URL', value: oneGridDataBundleUrl }
+  // Tags for the resources the provisioner creates itself, as JSON.
+  { name: 'ONEGRID_TAGS', value: string(baseTags) }
 ]
 
 // --- APP plane -----------------------------------------------------------------------
@@ -619,8 +683,9 @@ var provisionCommonEnv = [
 // GeoCatalog/Foundry/storage/Aurora now light up independently of Fabric. FABRIC_CAPACITY_ID
 // is passed empty here on purpose (no symbolic capacity reference = no implicit dependency).
 resource appProvisionScript 'Microsoft.Resources/deploymentScripts@2023-08-01' = if (deployAppProvision) {
-  name: '${namePrefix}-onegrid-provision-app'
+  name: appProvisionScriptName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Resources/deploymentScripts'] ?? {})
   kind: 'AzurePowerShell'
   identity: {
     type: 'UserAssigned'
@@ -667,8 +732,9 @@ resource appProvisionScript 'Microsoft.Resources/deploymentScripts@2023-08-01' =
 // this script - the app plane above still completes. It depends on the app plane (when the
 // app is deployed) so it is the last writer of the app settings and the app already exists.
 resource fabricPlaneScript 'Microsoft.Resources/deploymentScripts@2023-08-01' = if (deployFabricPlaneEffective) {
-  name: '${namePrefix}-onegrid-provision-fabric'
+  name: fabricProvisionScriptName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Resources/deploymentScripts'] ?? {})
   kind: 'AzurePowerShell'
   identity: {
     type: 'UserAssigned'
@@ -711,6 +777,8 @@ resource fabricPlaneScript 'Microsoft.Resources/deploymentScripts@2023-08-01' = 
 module foundryAccountModule 'modules/foundry-account.bicep' = if (deployAiAgent) {
   name: take('${deployment().name}-foundry-account', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     openAiName: openAiName
   }
@@ -741,6 +809,8 @@ module foundryModelModule 'modules/foundry-model.bicep' = if (deployAiAgent) {
 module auroraWorkspaceModule 'modules/aurora-workspace.bicep' = if (deployAuroraModel) {
   name: take('${deployment().name}-aurora-workspace', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     amlApplicationInsightsName: amlApplicationInsightsName
     amlKeyVaultName: amlKeyVaultName
@@ -752,6 +822,8 @@ module auroraWorkspaceModule 'modules/aurora-workspace.bicep' = if (deployAurora
 module auroraModelModule 'modules/aurora-model.bicep' = if (deployAuroraDeployment) {
   name: take('${deployment().name}-aurora-model', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     amlWorkspaceName: amlWorkspaceName
     auroraDeploymentName: auroraDeploymentName
@@ -766,6 +838,8 @@ module auroraModelModule 'modules/aurora-model.bicep' = if (deployAuroraDeployme
 module auroraJobModule 'modules/aurora-job.bicep' = if (deployAuroraJob) {
   name: take('${deployment().name}-aurora-job', 64)
   params: {
+    baseTags: baseTags
+    tagsByResource: tagsByResource
     location: location
     acrContributorRoleId: acrContributorRoleId
     acrPullRoleId: acrPullRoleId
@@ -790,7 +864,7 @@ module auroraJobModule 'modules/aurora-job.bicep' = if (deployAuroraJob) {
     deployScriptStorage: deployScriptStorage
     logAnalyticsName: logAnalyticsName
     modelOutputsContainerName: modelOutputsContainerName
-    namePrefix: namePrefix
+    auroraImageBuildScriptName: auroraImageBuildScriptName
     oneGridRef: oneGridRef
     oneGridRepoUrl: oneGridRepoUrl
     sampleStorageName: sampleStorageName
@@ -855,7 +929,7 @@ output fabricPlaneConfig object = deployFabricPlaneEffective ? {
   reuseExistingFoundry: deployAiAgent
   fabric: {
     capacityId: createFabricCapacityEffective ? fabricCapacity.id : fabricCapacityId
-    workspaceName: fabricWorkspaceName
+    workspaceName: effectiveFabricWorkspaceName
   }
   pcp: {
     storageAccountName: sampleStorageName
@@ -885,3 +959,17 @@ output oneGridAppUrl string = deployOneGridAppEffective ? 'https://${chatAgentSi
 
 @description('OneGrid release this template belongs to; "dev" for a template taken from a branch rather than a release.')
 output releaseVersion string = releaseVersion
+
+@description('Names of the deployment scripts this deployment runs (they depend on namingConvention).')
+output deploymentScriptNames object = {
+  appProvision: appProvisionScriptName
+  fabricProvision: fabricProvisionScriptName
+  auroraImageBuild: auroraImageBuildScriptName
+}
+
+@description('Names of the user-assigned managed identities (they depend on namingConvention).')
+output managedIdentityNames array = [
+  ingestIdentityName
+  fabricPlaneIdentityName
+  auroraJobIdentityName
+]

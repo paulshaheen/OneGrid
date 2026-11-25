@@ -8,6 +8,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param createFabricConnectionEffective bool
 param deployFabricPlaneEffective bool
 param deployOneGridAppEffective bool
@@ -33,6 +35,7 @@ resource sampleStorage 'Microsoft.Storage/storageAccounts@2023-05-01' existing =
 resource fabricPlaneIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: fabricPlaneIdentityName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.ManagedIdentity/userAssignedIdentities'] ?? {})
 }
 
 resource fabricPlaneBlobReaderRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = {

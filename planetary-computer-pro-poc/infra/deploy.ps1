@@ -782,8 +782,35 @@ function Save-Config {
   try { [IO.File]::WriteAllText($p, ($cfg | ConvertTo-Json -Depth 12), (New-Object System.Text.UTF8Encoding($false))); $true }
   catch { Log "  could not persist config ($p): $($_.Exception.Message)" "Yellow"; $false }
 }
+# Tags from config.tags (the in-template wrapper passes the template's tags) as az CLI
+# key=value arguments, for the resources this script creates itself.
+function Get-ConfigTagArgs {
+  $pairs = @()
+  if ($cfg.tags) {
+    foreach ($k in @($cfg.tags.Keys)) { if ($k) { $pairs += "$k=$($cfg.tags[$k])" } }
+  }
+  return ,$pairs
+}
+
+# Creates the resource group if needed and merges OneGrid's tags into it. A merge, never a
+# replace: `az group create --tags` on an existing group would drop tags the template, the
+# platform or policy set.
+function Set-OneGridResourceGroup($rg) {
+  $tagArgs = @('onegrid-deploy=1') + (Get-ConfigTagArgs)
+  if ($state.WorkspaceId) { $tagArgs += "onegrid-workspace=$($state.WorkspaceId)" }
+  $id = AzTry { az group show -n $rg --query id -o tsv }
+  if ($id) {
+    az tag update --resource-id $id --operation Merge --tags @tagArgs -o none 2>$null
+    if ($LASTEXITCODE -ne 0) { Log "  could not merge tags into resource group $rg (continuing)" "Yellow" }
+  } else {
+    az group create -n $rg -l $cfg.location --tags @tagArgs -o none
+  }
+}
+
 function New-FoundryAccount($name, $rg) {
-  az cognitiveservices account create -n $name -g $rg -l $cfg.location --kind AIServices --sku S0 --custom-domain $name --assign-identity --yes -o none 2>&1 | Out-Null
+  $tagArgs = Get-ConfigTagArgs
+  $tagPart = if ($tagArgs.Count) { @('--tags') + $tagArgs } else { @() }
+  az cognitiveservices account create -n $name -g $rg -l $cfg.location --kind AIServices --sku S0 --custom-domain $name --assign-identity --yes @tagPart -o none 2>&1 | Out-Null
   return ($LASTEXITCODE -eq 0)
 }
 
@@ -890,7 +917,7 @@ function Phase-Foundry {
     return
   }
   $rg = $cfg.foundry.resourceGroup
-  az group create -n $rg -l $cfg.location --tags "onegrid-deploy=1" "onegrid-workspace=$($state.WorkspaceId)" -o none
+  Set-OneGridResourceGroup $rg
   $acct = $cfg.foundry.accountName
   $exists = AzTry { az cognitiveservices account show -n $acct -g $rg --query name -o tsv }
   if (-not $exists) {
@@ -1012,7 +1039,7 @@ Guidance:
 function Phase-ChatAgent {
   Log "PHASE chatagent: App Service web app"
   $rg = $cfg.chatAgent.resourceGroup
-  az group create -n $rg -l $cfg.location --tags "onegrid-deploy=1" "onegrid-workspace=$($state.WorkspaceId)" -o none
+  Set-OneGridResourceGroup $rg
 
   $sub = $cfg.subscriptionId
   $models = ($cfg.foundry.models | ForEach-Object { "$($_.deployment)~$($_.deployment)~$($_.format)" }) -join ", "
@@ -1219,8 +1246,10 @@ function Phase-ChatAgent {
     foreach ($loc in $regions) {
       $plan = "$app-plan"
       Log "  creating App Service plan + web app '$app' in $loc (sku $planSku) ..."
-      az appservice plan create -n $plan -g $rg -l $loc --is-linux --sku $planSku -o none 2>$null
-      az webapp create -n $app -g $rg --plan $plan --runtime 'NODE:22-lts' -o none 2>&1 | Out-Null
+      $tagArgs = Get-ConfigTagArgs
+      $tagPart = if ($tagArgs.Count) { @('--tags') + $tagArgs } else { @() }
+      az appservice plan create -n $plan -g $rg -l $loc --is-linux --sku $planSku @tagPart -o none 2>$null
+      az webapp create -n $app -g $rg --plan $plan --runtime 'NODE:22-lts' @tagPart -o none 2>&1 | Out-Null
       if (-not (AzTry { az webapp show -n $app -g $rg --query name -o tsv })) { Log "  web app not created in $loc - trying next region" "Yellow"; continue }
       $pub = Publish-WebApp $app $rg
       if ($pub) {

@@ -210,6 +210,9 @@ $cfg = [ordered]@{
     clientId = $env:ENTRA_SIGNIN_CLIENT_ID
   }
   governance = [ordered]@{ enabled = $false }
+  # Tags from the template (tags, tagsByResource and the caf defaults) for the resources the
+  # provisioner creates itself; deploy.ps1 merges them, never replacing existing tags.
+  tags = $(if ($env:ONEGRID_TAGS) { $env:ONEGRID_TAGS | ConvertFrom-Json -AsHashtable } else { @{} })
 }
 $cfgPath = Join-Path $deployDir 'config.json'
 # Optional pre-created Import-model refresh SP (template refreshServicePrincipal* params).

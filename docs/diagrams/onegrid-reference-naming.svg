@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1800 1768" width="1800" height="1768" role="img" aria-labelledby="onegrid-reference-naming-title onegrid-reference-naming-desc">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1800 1804" width="1800" height="1804" role="img" aria-labelledby="onegrid-reference-naming-title onegrid-reference-naming-desc">
 <title id="onegrid-reference-naming-title">OneGrid resource organization and naming</title>
-<desc id="onegrid-reference-naming-desc">Every resource the baseline template and its provisioner create, with name patterns resolved from main.bicep, and a recommended split into resource groups by lifecycle.</desc>
+<desc id="onegrid-reference-naming-desc">Every resource the template and its provisioner create, with the default and the opt-in CAF name patterns resolved from main.bicep, and a recommended split into resource groups by lifecycle.</desc>
 <defs>
 <marker id="arrow-data" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0.6 L10,5 L0,9.4 z" fill="#2C7A57"/></marker>
 <marker id="arrow-request" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="10" markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0,0.6 L10,5 L0,9.4 z" fill="#2A63A6"/></marker>
@@ -34,20 +34,20 @@
 <symbol id="icon-semantic-model" viewBox="0 0 1 1"><image width="1" height="1" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgZmlsbD0iY3VycmVudENvbG9yIiB2aWV3Qm94PSIwIDAgNDggNDgiPjxwYXRoIGZpbGw9InVybCgjaTRkNDE2YS1hKSIgZD0iTTUgMTBhNSA1IDAgMCAxIDUtNWgyOGE1IDUgMCAwIDEgNSA1djI4YTUgNSAwIDAgMS01IDVIMTBhNSA1IDAgMCAxLTUtNXoiLz48cGF0aCBmaWxsPSJ1cmwoI2k0ZDQxNmEtYikiIGZpbGwtb3BhY2l0eT0iLjIiIGQ9Ik01IDEwYTUgNSAwIDAgMSA1LTVoMjhhNSA1IDAgMCAxIDUgNXYyOGE1IDUgMCAwIDEtNSA1SDEwYTUgNSAwIDAgMS01LTV6Ii8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWMpIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zOCA2SDEwYTQgNCAwIDAgMC00IDR2MjhhNCA0IDAgMCAwIDQgNGgyOGE0IDQgMCAwIDAgNC00VjEwYTQgNCAwIDAgMC00LTRNMTAgNWE1IDUgMCAwIDAtNSA1djI4YTUgNSAwIDAgMCA1IDVoMjhhNSA1IDAgMCAwIDUtNVYxMGE1IDUgMCAwIDAtNS01eiIgY2xpcC1ydWxlPSJldmVub2RkIi8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWQpIiBkPSJNMTQuNSAyMWEyLjUgMi41IDAgMSAwIDAtNSAyLjUgMi41IDAgMCAwIDAgNSIvPjxwYXRoIGZpbGw9InVybCgjaTRkNDE2YS1lKSIgZD0iTTI0IDIxYTIuNSAyLjUgMCAxIDAgMC01IDIuNSAyLjUgMCAwIDAgMCA1Ii8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWYpIiBkPSJNMjYuNSAyOS41YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAwIDEgNSAwIi8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWcpIiBkPSJNMTQuNSAzMmEyLjUgMi41IDAgMSAwIDAtNSAyLjUgMi41IDAgMCAwIDAgNSIvPjxwYXRoIGZpbGw9InVybCgjaTRkNDE2YS1oKSIgZD0iTTM2IDE4LjVhMi41IDIuNSAwIDEgMS01IDAgMi41IDIuNSAwIDAgMSA1IDAiLz48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtYSIgeDE9IjE1LjU1NiIgeDI9IjIwLjM2MiIgeTE9IjUiIHkyPSI0My40NTUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjZmZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRUJFQkVCIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtYyIgeDE9IjE3LjI3MSIgeDI9IjIyLjM4NyIgeTE9IjUiIHkyPSI0My4zNzMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjQkJCIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjODg4Ii8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZCIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZSIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZiIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZyIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtaCIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9Imk0ZDQxNmEtYiIgY3g9IjAiIGN5PSIwIiByPSIxIiBncmFkaWVudFRyYW5zZm9ybT0icm90YXRlKDU2LjMxIC01LjM0NyAyMy40NilzY2FsZSgzNi4xNTU3IDMxLjI4ODYpIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agb2Zmc2V0PSIuMTc3IiBzdG9wLWNvbG9yPSIjZmZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQjhCOEI4Ii8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PC9zdmc+" xlink:href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0OCIgaGVpZ2h0PSI0OCIgZmlsbD0iY3VycmVudENvbG9yIiB2aWV3Qm94PSIwIDAgNDggNDgiPjxwYXRoIGZpbGw9InVybCgjaTRkNDE2YS1hKSIgZD0iTTUgMTBhNSA1IDAgMCAxIDUtNWgyOGE1IDUgMCAwIDEgNSA1djI4YTUgNSAwIDAgMS01IDVIMTBhNSA1IDAgMCAxLTUtNXoiLz48cGF0aCBmaWxsPSJ1cmwoI2k0ZDQxNmEtYikiIGZpbGwtb3BhY2l0eT0iLjIiIGQ9Ik01IDEwYTUgNSAwIDAgMSA1LTVoMjhhNSA1IDAgMCAxIDUgNXYyOGE1IDUgMCAwIDEtNSA1SDEwYTUgNSAwIDAgMS01LTV6Ii8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWMpIiBmaWxsLXJ1bGU9ImV2ZW5vZGQiIGQ9Ik0zOCA2SDEwYTQgNCAwIDAgMC00IDR2MjhhNCA0IDAgMCAwIDQgNGgyOGE0IDQgMCAwIDAgNC00VjEwYTQgNCAwIDAgMC00LTRNMTAgNWE1IDUgMCAwIDAtNSA1djI4YTUgNSAwIDAgMCA1IDVoMjhhNSA1IDAgMCAwIDUtNVYxMGE1IDUgMCAwIDAtNS01eiIgY2xpcC1ydWxlPSJldmVub2RkIi8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWQpIiBkPSJNMTQuNSAyMWEyLjUgMi41IDAgMSAwIDAtNSAyLjUgMi41IDAgMCAwIDAgNSIvPjxwYXRoIGZpbGw9InVybCgjaTRkNDE2YS1lKSIgZD0iTTI0IDIxYTIuNSAyLjUgMCAxIDAgMC01IDIuNSAyLjUgMCAwIDAgMCA1Ii8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWYpIiBkPSJNMjYuNSAyOS41YTIuNSAyLjUgMCAxIDEtNSAwIDIuNSAyLjUgMCAwIDEgNSAwIi8+PHBhdGggZmlsbD0idXJsKCNpNGQ0MTZhLWcpIiBkPSJNMTQuNSAzMmEyLjUgMi41IDAgMSAwIDAtNSAyLjUgMi41IDAgMCAwIDAgNSIvPjxwYXRoIGZpbGw9InVybCgjaTRkNDE2YS1oKSIgZD0iTTM2IDE4LjVhMi41IDIuNSAwIDEgMS01IDAgMi41IDIuNSAwIDAgMSA1IDAiLz48ZGVmcz48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtYSIgeDE9IjE1LjU1NiIgeDI9IjIwLjM2MiIgeTE9IjUiIHkyPSI0My40NTUiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjZmZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRUJFQkVCIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtYyIgeDE9IjE3LjI3MSIgeDI9IjIyLjM4NyIgeTE9IjUiIHkyPSI0My4zNzMiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjQkJCIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjODg4Ii8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZCIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZSIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZiIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtZyIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48bGluZWFyR3JhZGllbnQgaWQ9Imk0ZDQxNmEtaCIgeDE9IjEyIiB4Mj0iMjYuNzY5IiB5MT0iMTYiIHkyPSIzOC4xNTQiIGdyYWRpZW50VW5pdHM9InVzZXJTcGFjZU9uVXNlIj48c3RvcCBzdG9wLWNvbG9yPSIjNzc1MUI4Ii8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjNUE0MDlDIi8+PC9saW5lYXJHcmFkaWVudD48cmFkaWFsR3JhZGllbnQgaWQ9Imk0ZDQxNmEtYiIgY3g9IjAiIGN5PSIwIiByPSIxIiBncmFkaWVudFRyYW5zZm9ybT0icm90YXRlKDU2LjMxIC01LjM0NyAyMy40NilzY2FsZSgzNi4xNTU3IDMxLjI4ODYpIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agb2Zmc2V0PSIuMTc3IiBzdG9wLWNvbG9yPSIjZmZmIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjQjhCOEI4Ii8+PC9yYWRpYWxHcmFkaWVudD48L2RlZnM+PC9zdmc+"/></symbol>
 <symbol id="icon-subscriptions" viewBox="0 0 1 1"><image width="1" height="1" href="data:image/svg+xml;base64,PHN2ZyBpZD0iYmMxOGJhZGUtNTQ4MS00NDdlLWE5NTktNjU5ZDcyMzQ2NDc0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDE4IDE4Ij48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImE0NDVjNzE3LTlkNzUtNDRjNy1iYTZiLTBkOGYyMzgzZTU2MCIgY3g9Ii0zNi42MyIgY3k9IjE3LjEyIiByPSIxMS4xOCIgZ3JhZGllbnRUcmFuc2Zvcm09InRyYW5zbGF0ZSg0MS44OCAtNy40KSBzY2FsZSgwLjk0IDAuOTQpIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agb2Zmc2V0PSIwLjI3IiBzdG9wLWNvbG9yPSIjZmZkNzBmIiAvPjxzdG9wIG9mZnNldD0iMC40OSIgc3RvcC1jb2xvcj0iI2ZmY2IxMiIgLz48c3RvcCBvZmZzZXQ9IjAuODgiIHN0b3AtY29sb3I9IiNmZWFjMTkiIC8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmVhMTFiIiAvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjx0aXRsZT5JY29uLWdlbmVyYWwtMjwvdGl0bGU+PHBhdGggaWQ9ImUzZDFlNThjLWY3OGUtNGZiNS05ODU3LTBjOTMzMWRhOTk3OSIgZD0iTTEzLjU2LDcuMTlhMi4wNywyLjA3LDAsMCwwLDAtMi45M2gwTDEwLC42OWEyLjA2LDIuMDYsMCwwLDAtMi45MiwwaDBMMy41Miw0LjI2YTIuMDksMi4wOSwwLDAsMCwwLDIuOTNsMywzYS42MS42MSwwLDAsMSwuMTcuNDF2NS41MmEuNy43LDAsMCwwLC4yLjVsMS4zNSwxLjM1YS40NS40NSwwLDAsMCwuNjYsMGwxLjMxLTEuMzFoMGwuNzctLjc3YS4yNi4yNiwwLDAsMCwwLS4zOGwtLjU1LS41NmEuMjkuMjksMCwwLDEsMC0uNDJsLjU1LS41NmEuMjYuMjYsMCwwLDAsMC0uMzhMMTAuNCwxM2EuMjguMjgsMCwwLDEsMC0uNDFMMTEsMTJhLjI2LjI2LDAsMCwwLDAtLjM4bC0uNzctLjc4di0uMjhabS01LTUuNjRBMS4xOCwxLjE4LDAsMSwxLDcuMzcsMi43MywxLjE3LDEuMTcsMCwwLDEsOC41NCwxLjU1WiIgZmlsbD0idXJsKCNhNDQ1YzcxNy05ZDc1LTQ0YzctYmE2Yi0wZDhmMjM4M2U1NjApIiAvPjxwYXRoIGlkPSJhMjFhOGY3YS02MWNjLTQwMzUtODQ0OS1lNWM4ZmU0ZDRkNWUiIGQ9Ik03LjYyLDE2LjIxaDBBLjI1LjI1LDAsMCwwLDgsMTZWMTEuNTVhLjI3LjI3LDAsMCwwLS4xMS0uMjJoMGEuMjUuMjUsMCwwLDAtLjM5LjIyVjE2QS4yNy4yNywwLDAsMCw3LjYyLDE2LjIxWiIgZmlsbD0iI2ZmOTMwMCIgb3BhY2l0eT0iMC43NSIgLz48cmVjdCBpZD0iZWNkMzE4OWMtZmIxZS00YTBlLWEyYjYtYmEyZjExZGRhNDg0IiB4PSI1LjY5IiB5PSI1LjQ1IiB3aWR0aD0iNS44NiIgaGVpZ2h0PSIwLjY5IiByeD0iMC4zMiIgZmlsbD0iI2ZmOTMwMCIgb3BhY2l0eT0iMC43NSIgLz48cmVjdCBpZD0iYTE5NDlhM2MtNDgxOC00YmQxLWIyMzYtMGQ5NzBiOTJmYzYyIiB4PSI1LjY5IiB5PSI2LjU3IiB3aWR0aD0iNS44NiIgaGVpZ2h0PSIwLjY5IiByeD0iMC4zMiIgZmlsbD0iI2ZmOTMwMCIgb3BhY2l0eT0iMC43NSIgLz48L3N2Zz4=" xlink:href="data:image/svg+xml;base64,PHN2ZyBpZD0iYmMxOGJhZGUtNTQ4MS00NDdlLWE5NTktNjU5ZDcyMzQ2NDc0IiB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIxOCIgaGVpZ2h0PSIxOCIgdmlld0JveD0iMCAwIDE4IDE4Ij48ZGVmcz48cmFkaWFsR3JhZGllbnQgaWQ9ImE0NDVjNzE3LTlkNzUtNDRjNy1iYTZiLTBkOGYyMzgzZTU2MCIgY3g9Ii0zNi42MyIgY3k9IjE3LjEyIiByPSIxMS4xOCIgZ3JhZGllbnRUcmFuc2Zvcm09InRyYW5zbGF0ZSg0MS44OCAtNy40KSBzY2FsZSgwLjk0IDAuOTQpIiBncmFkaWVudFVuaXRzPSJ1c2VyU3BhY2VPblVzZSI+PHN0b3Agb2Zmc2V0PSIwLjI3IiBzdG9wLWNvbG9yPSIjZmZkNzBmIiAvPjxzdG9wIG9mZnNldD0iMC40OSIgc3RvcC1jb2xvcj0iI2ZmY2IxMiIgLz48c3RvcCBvZmZzZXQ9IjAuODgiIHN0b3AtY29sb3I9IiNmZWFjMTkiIC8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjZmVhMTFiIiAvPjwvcmFkaWFsR3JhZGllbnQ+PC9kZWZzPjx0aXRsZT5JY29uLWdlbmVyYWwtMjwvdGl0bGU+PHBhdGggaWQ9ImUzZDFlNThjLWY3OGUtNGZiNS05ODU3LTBjOTMzMWRhOTk3OSIgZD0iTTEzLjU2LDcuMTlhMi4wNywyLjA3LDAsMCwwLDAtMi45M2gwTDEwLC42OWEyLjA2LDIuMDYsMCwwLDAtMi45MiwwaDBMMy41Miw0LjI2YTIuMDksMi4wOSwwLDAsMCwwLDIuOTNsMywzYS42MS42MSwwLDAsMSwuMTcuNDF2NS41MmEuNy43LDAsMCwwLC4yLjVsMS4zNSwxLjM1YS40NS40NSwwLDAsMCwuNjYsMGwxLjMxLTEuMzFoMGwuNzctLjc3YS4yNi4yNiwwLDAsMCwwLS4zOGwtLjU1LS41NmEuMjkuMjksMCwwLDEsMC0uNDJsLjU1LS41NmEuMjYuMjYsMCwwLDAsMC0uMzhMMTAuNCwxM2EuMjguMjgsMCwwLDEsMC0uNDFMMTEsMTJhLjI2LjI2LDAsMCwwLDAtLjM4bC0uNzctLjc4di0uMjhabS01LTUuNjRBMS4xOCwxLjE4LDAsMSwxLDcuMzcsMi43MywxLjE3LDEuMTcsMCwwLDEsOC41NCwxLjU1WiIgZmlsbD0idXJsKCNhNDQ1YzcxNy05ZDc1LTQ0YzctYmE2Yi0wZDhmMjM4M2U1NjApIiAvPjxwYXRoIGlkPSJhMjFhOGY3YS02MWNjLTQwMzUtODQ0OS1lNWM4ZmU0ZDRkNWUiIGQ9Ik03LjYyLDE2LjIxaDBBLjI1LjI1LDAsMCwwLDgsMTZWMTEuNTVhLjI3LjI3LDAsMCwwLS4xMS0uMjJoMGEuMjUuMjUsMCwwLDAtLjM5LjIyVjE2QS4yNy4yNywwLDAsMCw3LjYyLDE2LjIxWiIgZmlsbD0iI2ZmOTMwMCIgb3BhY2l0eT0iMC43NSIgLz48cmVjdCBpZD0iZWNkMzE4OWMtZmIxZS00YTBlLWEyYjYtYmEyZjExZGRhNDg0IiB4PSI1LjY5IiB5PSI1LjQ1IiB3aWR0aD0iNS44NiIgaGVpZ2h0PSIwLjY5IiByeD0iMC4zMiIgZmlsbD0iI2ZmOTMwMCIgb3BhY2l0eT0iMC43NSIgLz48cmVjdCBpZD0iYTE5NDlhM2MtNDgxOC00YmQxLWIyMzYtMGQ5NzBiOTJmYzYyIiB4PSI1LjY5IiB5PSI2LjU3IiB3aWR0aD0iNS44NiIgaGVpZ2h0PSIwLjY5IiByeD0iMC4zMiIgZmlsbD0iI2ZmOTMwMCIgb3BhY2l0eT0iMC43NSIgLz48L3N2Zz4="/></symbol>
 </defs>
-<rect width="1800" height="1768" fill="#FFFFFF"/>
+<rect width="1800" height="1804" fill="#FFFFFF"/>
 <g font-family="'Segoe UI', 'Segoe UI Variable Text', system-ui, -apple-system, 'Helvetica Neue', Arial, sans-serif">
 <text x="40" y="46" font-size="24" fill="#14202B" font-weight="600">OneGrid resource organization and naming</text>
-<text x="40" y="72" font-size="14" fill="#4D5D6A">Every resource the baseline template and its provisioner create, with name patterns resolved from main.bicep, and a recommended split into resource groups by lifecycle.</text>
-<path d="M40,1720 H1760" stroke="#D3DBE1" stroke-width="1"/>
-<path d="M40,1742 H74" stroke="#242424" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow-ink)"/>
-<text x="84" y="1746" font-size="12.5" fill="#4D5D6A">Optional, gated, binding or diagnostic path</text>
+<text x="40" y="72" font-size="14" fill="#4D5D6A">Every resource the template and its provisioner create, with the default and the opt-in CAF name patterns resolved from main.bicep, and a recommended split into resource groups by lifecycle.</text>
+<path d="M40,1756 H1760" stroke="#D3DBE1" stroke-width="1"/>
+<path d="M40,1778 H74" stroke="#242424" stroke-width="1.5" fill="none" stroke-dasharray="6 4" marker-end="url(#arrow-ink)"/>
+<text x="84" y="1782" font-size="12.5" fill="#4D5D6A">Optional, gated, binding or diagnostic path</text>
 <rect x="40" y="100" width="786" height="1020" rx="14" fill="#F3F7FB" stroke="#2A63A6" stroke-width="1.5"/>
-<text x="56" y="126" font-size="15" font-weight="600" fill="#14202B">As deployed by the baseline template<tspan font-size="13" font-weight="400" fill="#4D5D6A" dx="10">main.bicep, 28 resources in one resource group</tspan></text>
+<text x="56" y="126" font-size="15" font-weight="600" fill="#14202B">Default names (namingConvention = legacy)<tspan font-size="13" font-weight="400" fill="#4D5D6A" dx="10">main.bicep, 28 resources in one resource group</tspan></text>
 <rect x="40" y="1150" width="786" height="444" rx="14" fill="#F3F7FB" stroke="#2A63A6" stroke-width="1.5"/>
 <use href="#icon-fabric" xlink:href="#icon-fabric" x="54" y="1160" width="24" height="24"/>
 <text x="88" y="1176" font-size="15" font-weight="600" fill="#14202B">Microsoft Fabric workspace<tspan font-size="13" font-weight="400" fill="#4D5D6A" dx="10">created by the provisioner</tspan></text>
 <rect x="927" y="100" width="833" height="1314" rx="14" fill="#F3F7FB" stroke="#2A63A6" stroke-width="1.5"/>
-<text x="943" y="126" font-size="15" font-weight="600" fill="#14202B">Enterprise recommendation<tspan font-size="13" font-weight="400" fill="#4D5D6A" dx="10">illustrative names, not deployed by the template</tspan></text>
+<text x="943" y="126" font-size="15" font-weight="600" fill="#14202B">Opt-in names (namingConvention = caf)<tspan font-size="13" font-weight="400" fill="#4D5D6A" dx="10">the template&#x27;s caf names; the group split is a recommendation</tspan></text>
 <path id="flow-split" d="M810,194 L927,194" fill="none" stroke="#242424" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="6 4" marker-end="url(#arrow-ink)"/>
 <use href="#icon-subscriptions" xlink:href="#icon-subscriptions" x="60" y="149" width="26" height="26"/>
 <text x="94" y="166" font-size="13" fill="#14202B" font-weight="600">OneGrid workload subscription</text>
@@ -223,11 +223,11 @@
 <rect x="1344" y="183" width="396" height="22" rx="3" fill="#CDEFFC"/>
 <text x="1352" y="198" font-size="12" fill="#14202B">Web front end; changes with each app release</text>
 <use href="#icon-app-service" xlink:href="#icon-app-service" x="997" y="215" width="22" height="22"/>
-<text x="1029" y="230" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">asp-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="230" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">asp-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;</text>
 <rect x="1344" y="215" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="230" font-size="12" fill="#14202B">App Service plan (Linux) for the web app</text>
 <use href="#icon-app-service" xlink:href="#icon-app-service" x="997" y="247" width="22" height="22"/>
-<text x="1029" y="262" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">app-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="262" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">app-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-&lt;token&gt;</text>
 <rect x="1344" y="247" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="262" font-size="12" fill="#14202B">OneGrid web app (App Service, Node 22)</text>
 <use href="#icon-resource-group" xlink:href="#icon-resource-group" x="971" y="287" width="26" height="26"/>
@@ -235,7 +235,7 @@
 <rect x="1344" y="289" width="396" height="22" rx="3" fill="#CDEFFC"/>
 <text x="1352" y="304" font-size="12" fill="#14202B">Model account and deployments; quota-bound</text>
 <use href="#icon-ai-foundry" xlink:href="#icon-ai-foundry" x="997" y="321" width="22" height="22"/>
-<text x="1029" y="336" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">aif-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="336" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">aif-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-&lt;token&gt;</text>
 <rect x="1344" y="321" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="336" font-size="12" fill="#14202B">Microsoft Foundry account</text>
 <use href="#icon-ai-foundry" xlink:href="#icon-ai-foundry" x="1021" y="353" width="22" height="22"/>
@@ -247,11 +247,11 @@
 <rect x="1344" y="395" width="396" height="22" rx="3" fill="#CDEFFC"/>
 <text x="1352" y="410" font-size="12" fill="#14202B">Aurora inference and the forecast job; GPU quota</text>
 <use href="#icon-machine-learning" xlink:href="#icon-machine-learning" x="997" y="427" width="22" height="22"/>
-<text x="1029" y="442" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">mlw-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="442" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">mlw-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;</text>
 <rect x="1344" y="427" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="442" font-size="12" fill="#14202B">Azure Machine Learning workspace for Aurora · if Aurora</text>
 <use href="#icon-machine-learning" xlink:href="#icon-machine-learning" x="1021" y="459" width="22" height="22"/>
-<text x="1053" y="474" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">aurora-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1053" y="474" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">mle-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-&lt;token&gt;</text>
 <rect x="1344" y="459" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="474" font-size="12" fill="#14202B">Aurora online endpoint · if Aurora</text>
 <use href="#icon-machine-learning" xlink:href="#icon-machine-learning" x="1045" y="491" width="22" height="22"/>
@@ -259,27 +259,27 @@
 <rect x="1344" y="491" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="506" font-size="12" fill="#14202B">Aurora GPU deployment (A100) · if model asset set</text>
 <use href="#icon-container-apps-env" xlink:href="#icon-container-apps-env" x="997" y="523" width="22" height="22"/>
-<text x="1029" y="538" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">cae-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="538" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">cae-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;</text>
 <rect x="1344" y="523" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="538" font-size="12" fill="#14202B">Container Apps environment for the forecast job · if forecast job</text>
 <use href="#icon-container-registry" xlink:href="#icon-container-registry" x="997" y="555" width="22" height="22"/>
-<text x="1029" y="570" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">cronegrid&lt;env&gt;&lt;region&gt;</text>
+<text x="1029" y="570" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">cr&lt;prefix&gt;&lt;env&gt;&lt;region&gt;&lt;token&gt;</text>
 <rect x="1344" y="555" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="570" font-size="12" fill="#14202B">Container Registry for the pipeline image · if forecast job</text>
 <use href="#icon-container-apps-job" xlink:href="#icon-container-apps-job" x="997" y="587" width="22" height="22"/>
-<text x="1029" y="602" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">caj-onegrid-&lt;env&gt;-&lt;region&gt;-aurora</text>
+<text x="1029" y="602" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">caj-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-aurora</text>
 <rect x="1344" y="587" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="602" font-size="12" fill="#14202B">Scheduled Aurora forecast job · if forecast job</text>
 <use href="#icon-blob-storage" xlink:href="#icon-blob-storage" x="997" y="619" width="22" height="22"/>
-<text x="1029" y="634" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">stmlonegrid&lt;env&gt;&lt;region&gt;</text>
+<text x="1029" y="634" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">st&lt;prefix&gt;&lt;env&gt;&lt;region&gt;&lt;token&gt;ml</text>
 <rect x="1344" y="619" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="634" font-size="12" fill="#14202B">Storage account for the Azure ML workspace · if Aurora</text>
 <use href="#icon-key-vault" xlink:href="#icon-key-vault" x="997" y="651" width="22" height="22"/>
-<text x="1029" y="666" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">kv-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="666" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">kv-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-&lt;token&gt;</text>
 <rect x="1344" y="651" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="666" font-size="12" fill="#14202B">Key Vault for the Azure ML workspace · if Aurora</text>
 <use href="#icon-managed-identity" xlink:href="#icon-managed-identity" x="997" y="683" width="22" height="22"/>
-<text x="1029" y="698" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">id-onegrid-&lt;env&gt;-&lt;region&gt;-aurora</text>
+<text x="1029" y="698" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">id-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-aurorajob</text>
 <rect x="1344" y="683" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="698" font-size="12" fill="#14202B">Managed identity for the forecast job · if forecast job</text>
 <use href="#icon-resource-group" xlink:href="#icon-resource-group" x="971" y="723" width="26" height="26"/>
@@ -287,11 +287,11 @@
 <rect x="1344" y="725" width="396" height="22" rx="3" fill="#CDEFFC"/>
 <text x="1352" y="740" font-size="12" fill="#14202B">Geospatial catalog and its ingestion identity</text>
 <use href="#icon-geocatalog" xlink:href="#icon-geocatalog" x="997" y="757" width="22" height="22"/>
-<text x="1029" y="772" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">geoonegrid&lt;env&gt;&lt;region&gt;</text>
+<text x="1029" y="772" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">geo&lt;prefix&gt;&lt;env&gt;&lt;region&gt;&lt;token&gt;</text>
 <rect x="1344" y="757" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="772" font-size="12" fill="#14202B">GeoCatalog (Planetary Computer Pro)</text>
 <use href="#icon-managed-identity" xlink:href="#icon-managed-identity" x="997" y="789" width="22" height="22"/>
-<text x="1029" y="804" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">id-onegrid-&lt;env&gt;-&lt;region&gt;-ingest</text>
+<text x="1029" y="804" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">id-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-ingest</text>
 <rect x="1344" y="789" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="804" font-size="12" fill="#14202B">Managed identity for GeoCatalog ingestion</text>
 <use href="#icon-resource-group" xlink:href="#icon-resource-group" x="971" y="829" width="26" height="26"/>
@@ -299,7 +299,7 @@
 <rect x="1344" y="831" width="396" height="22" rx="3" fill="#CDEFFC"/>
 <text x="1352" y="846" font-size="12" fill="#14202B">Stateful storage and Fabric capacity; longest retention</text>
 <use href="#icon-blob-storage" xlink:href="#icon-blob-storage" x="997" y="863" width="22" height="22"/>
-<text x="1029" y="878" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">stonegrid&lt;env&gt;&lt;region&gt;</text>
+<text x="1029" y="878" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">st&lt;prefix&gt;&lt;env&gt;&lt;region&gt;&lt;token&gt;</text>
 <rect x="1344" y="863" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="878" font-size="12" fill="#14202B">Storage account: sample data, outputs, app package</text>
 <use href="#icon-blob-storage" xlink:href="#icon-blob-storage" x="1021" y="895" width="22" height="22"/>
@@ -319,7 +319,7 @@
 <rect x="1344" y="991" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1006" font-size="12" fill="#14202B">Container: Aurora transfer channel · if forecast job</text>
 <use href="#icon-fabric" xlink:href="#icon-fabric" x="997" y="1023" width="22" height="22"/>
-<text x="1029" y="1038" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">fconegrid&lt;env&gt;&lt;region&gt;</text>
+<text x="1029" y="1038" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">fc&lt;prefix&gt;&lt;env&gt;&lt;region&gt;&lt;token&gt;</text>
 <rect x="1344" y="1023" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1038" font-size="12" fill="#14202B">Fabric capacity (F SKU) · if capacity created</text>
 <use href="#icon-resource-group" xlink:href="#icon-resource-group" x="971" y="1063" width="26" height="26"/>
@@ -327,11 +327,11 @@
 <rect x="1344" y="1065" width="396" height="22" rx="3" fill="#CDEFFC"/>
 <text x="1352" y="1080" font-size="12" fill="#14202B">Shared telemetry; owned by operations</text>
 <use href="#icon-application-insights" xlink:href="#icon-application-insights" x="997" y="1097" width="22" height="22"/>
-<text x="1029" y="1112" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">appi-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="1112" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">appi-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;</text>
 <rect x="1344" y="1097" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1112" font-size="12" fill="#14202B">Application Insights for the Azure ML workspace · if Aurora</text>
 <use href="#icon-log-analytics" xlink:href="#icon-log-analytics" x="997" y="1129" width="22" height="22"/>
-<text x="1029" y="1144" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">log-onegrid-&lt;env&gt;-&lt;region&gt;</text>
+<text x="1029" y="1144" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">log-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;</text>
 <rect x="1344" y="1129" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1144" font-size="12" fill="#14202B">Log Analytics for the job environment · if forecast job</text>
 <use href="#icon-resource-group" xlink:href="#icon-resource-group" x="971" y="1169" width="26" height="26"/>
@@ -339,27 +339,27 @@
 <rect x="1344" y="1171" width="396" height="22" rx="3" fill="#CDEFFC"/>
 <text x="1352" y="1186" font-size="12" fill="#14202B">Provisioner identity, scripts and their storage</text>
 <use href="#icon-blob-storage" xlink:href="#icon-blob-storage" x="997" y="1203" width="22" height="22"/>
-<text x="1029" y="1218" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">stonegrid&lt;env&gt;&lt;region&gt;scr</text>
+<text x="1029" y="1218" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">st&lt;prefix&gt;&lt;env&gt;&lt;region&gt;&lt;token&gt;ds</text>
 <rect x="1344" y="1203" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1218" font-size="12" fill="#14202B">Storage account for the deployment scripts · if policy exemption</text>
 <use href="#icon-managed-identity" xlink:href="#icon-managed-identity" x="997" y="1235" width="22" height="22"/>
-<text x="1029" y="1250" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">id-onegrid-&lt;env&gt;-&lt;region&gt;-provisioner</text>
+<text x="1029" y="1250" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">id-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-fabric</text>
 <rect x="1344" y="1235" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1250" font-size="12" fill="#14202B">Managed identity that runs the provisioner</text>
-<text x="1029" y="1282" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">ds-onegrid-&lt;env&gt;-&lt;region&gt;-app</text>
+<text x="1029" y="1282" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">ds-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-app</text>
 <rect x="1344" y="1267" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1282" font-size="12" fill="#14202B">Deployment script: app plane</text>
-<text x="1029" y="1314" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">ds-onegrid-&lt;env&gt;-&lt;region&gt;-fabric</text>
+<text x="1029" y="1314" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">ds-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-fabric</text>
 <rect x="1344" y="1299" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1314" font-size="12" fill="#14202B">Deployment script: Fabric plane</text>
-<text x="1029" y="1346" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">ds-onegrid-&lt;env&gt;-&lt;region&gt;-image</text>
+<text x="1029" y="1346" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">ds-&lt;prefix&gt;-&lt;env&gt;-&lt;region&gt;-image</text>
 <rect x="1344" y="1331" width="396" height="22" rx="3" fill="#E8EBEE"/>
 <text x="1352" y="1346" font-size="12" fill="#14202B">Deployment script: builds the pipeline image · if forecast job</text>
 <use href="#icon-policy" xlink:href="#icon-policy" x="973" y="1373" width="22" height="22"/>
-<text x="1005" y="1388" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">workload, env, owner, costCenter</text>
+<text x="1005" y="1388" font-size="12.5" fill="#14202B" font-family="'Cascadia Mono', Consolas, 'SFMono-Regular', Menlo, 'Liberation Mono', monospace" font-variant-ligatures="none">workload, environment, + tags</text>
 <rect x="1344" y="1373" width="396" height="22" rx="3" fill="#E8EBEE"/>
-<text x="1352" y="1388" font-size="12" fill="#14202B">Tags on every resource group; Policy inherits them</text>
-<rect x="927" y="1444" width="833" height="212" rx="10" fill="#FFFFFF" stroke="#D3DBE1" stroke-width="1.2"/>
+<text x="1352" y="1388" font-size="12" fill="#14202B">Tags on every resource; with caf, workload and environment</text>
+<rect x="927" y="1444" width="833" height="248" rx="10" fill="#FFFFFF" stroke="#D3DBE1" stroke-width="1.2"/>
 <text x="943" y="1472" font-size="14" fill="#14202B" font-weight="600">Example inputs used for the patterns</text>
 <text x="943" y="1494" font-size="13" fill="#4D5D6A">namePrefix = &#x27;pcpro&#x27; (variable in main.bicep); container and deployment names are fixed strings</text>
 <text x="943" y="1512" font-size="13" fill="#4D5D6A">&lt;unique&gt; = uniqueString(resourceGroup().id): 13 characters, stable per resource group (example a1b2c3d4e5f6g)</text>
@@ -369,7 +369,9 @@
 <text x="943" y="1584" font-size="13" fill="#4D5D6A">Parsed 44 declarations; 16 skipped (role assignments, blob service, Microsoft Graph)</text>
 <text x="943" y="1602" font-size="13" fill="#4D5D6A">pi-events-stream (Eventstream) is published separately, not by the provisioner</text>
 <text x="943" y="1620" font-size="13" fill="#4D5D6A">Purposes ending in &#x27;· if ...&#x27; are off in the portal&#x27;s default selection</text>
-<text x="943" y="1638" font-size="13" fill="#4D5D6A">Recommendation: &lt;env&gt; = dev, test or prod; &lt;region&gt; = short code such as weu</text>
+<text x="943" y="1638" font-size="13" fill="#4D5D6A">caf names: &lt;prefix&gt; = workloadPrefix (2 to 5 characters), &lt;env&gt; = dev, test or prod</text>
+<text x="943" y="1656" font-size="13" fill="#4D5D6A">&lt;region&gt; = code from variables/locations.json (weu, eus, ncus, ...)</text>
+<text x="943" y="1674" font-size="13" fill="#4D5D6A">&lt;token&gt; = 4 characters of uniqueString, stable per resource group</text>
 <text x="876.5" y="186" font-size="12" font-weight="400" fill="#4D5D6A" text-anchor="middle" stroke="#FFFFFF" stroke-width="4" stroke-linejoin="round" paint-order="stroke">split</text>
-<text x="40" y="1694" font-size="12.5" fill="#4D5D6A">Left: names as main.bicep and the provisioner resolve them. Right: a recommendation with illustrative Cloud Adoption Framework names; the template does not deploy it.</text>
+<text x="40" y="1730" font-size="12.5" fill="#4D5D6A">Left: the default names (namingConvention = legacy) as main.bicep and the provisioner resolve them. Right: the template&#x27;s opt-in Cloud Adoption Framework names (namingConvention = caf), grouped as we recommend for enterprise deployments; the template deploys one group.</text>
 </g></svg>

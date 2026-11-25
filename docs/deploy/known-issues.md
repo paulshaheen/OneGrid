@@ -27,11 +27,10 @@ now fixed in the code, and what an earlier deployment needs, see
 | Issue | Area | Status |
 | --- | --- | --- |
 | [The live-ingestion Eventstream isn't created](#the-live-ingestion-eventstream-isnt-created) | Provisioning | Open |
-| [The Aurora Key Vault name changes on every deployment](#the-aurora-key-vault-name-changes-on-every-deployment) | Template | By design |
-| [GeoCatalog and the sample storage account share a name](#geocatalog-and-the-sample-storage-account-share-a-name) | Template | By design |
+| [The Aurora Key Vault name changes on every deployment](#the-aurora-key-vault-name-changes-on-every-deployment) | Template | By design (`legacy` naming) |
+| [GeoCatalog and the sample storage account share a name](#geocatalog-and-the-sample-storage-account-share-a-name) | Template | By design (`legacy` naming) |
 | [Mutable source defaults](#mutable-source-defaults) | Template | Open |
 | [Manual app setting changes don't survive a redeployment](#manual-app-setting-changes-dont-survive-a-redeployment) | Template | By design |
-| [The provisioner sets tags on the resource group](#the-provisioner-sets-tags-on-the-resource-group) | Provisioning | Verify |
 | [Deleting the resource group leaves Fabric and directory objects](#deleting-the-resource-group-leaves-fabric-and-directory-objects) | Lifecycle | By design |
 | [The region list applies without GeoCatalog](#the-region-list-applies-without-geocatalog) | Template | Open |
 | [Portal and template defaults differ](#portal-and-template-defaults-differ) | Portal form | By design |
@@ -62,28 +61,32 @@ connector settings get a `REPLACE-ME` endpoint placeholder.
 
 ### The Aurora Key Vault name changes on every deployment
 
-The Azure Machine Learning workspace's Key Vault is named `pcpro-kv-<run>`, where `<run>`
+With the default `legacy` naming, the Azure Machine Learning workspace's Key Vault is named `pcpro-kv-<run>`, where `<run>`
 derives from `deploymentToken`, which defaults to `utcNow()`. The template does this so a
 redeployment never collides with a vault that's soft-deleted for 90 days. As a result:
 
 - You can't predict the vault's name for inventory or policy.
 - Each deployment with Aurora declares a new vault for the existing workspace, and the earlier
   vaults stay in the resource group, because deployments are incremental.
-- **Workaround:** Don't set `deploymentToken`. Preview redeployments with what-if, and remove
-  vaults you no longer need. Exclude the `pcpro-kv-` prefix from name-based policy, or match
-  on the resource group instead.
-- **Status:** By design.
+- **Workaround:** For a new environment, use `namingConvention` = `caf`. Its vault name is
+  stable; if you delete the resource group and deploy again with the same name, purge the
+  soft-deleted vault first. For an existing `legacy` environment, don't set
+  `deploymentToken`, preview redeployments with what-if, and remove vaults you no longer
+  need. Exclude the `pcpro-kv-` prefix from name-based policy, or match on the resource group
+  instead.
+- **Status:** By design for `legacy` naming.
 - **Source:** [`main.bicep`](../../planetary-computer-pro-poc/deploy/azure/main.bicep)
   (`deploymentToken`, `amlKeyVaultName`).
 
 ### GeoCatalog and the sample storage account share a name
 
-When `geoCatalogName` is blank, the GeoCatalog and the sample storage account both resolve to
+With the default `legacy` naming, when `geoCatalogName` is blank, the GeoCatalog and the sample storage account both resolve to
 `pcpro<unique>`. They're different resource types, so the names don't collide, but inventory
 and cost reports show the same name twice.
 
-- **Workaround:** Set `geoCatalogName` to give the catalog its own name.
-- **Status:** By design.
+- **Workaround:** Set `geoCatalogName` to give the catalog its own name, or use
+  `namingConvention` = `caf` for a new environment, which gives every resource a distinct name.
+- **Status:** By design for `legacy` naming.
 - **Source:** [`main.bicep`](../../planetary-computer-pro-poc/deploy/azure/main.bicep)
   (`effectiveGeoCatalogName`, `sampleStorageName`); the design guide's
   [resource organization and naming](../architecture/design-guide.md#resource-organization-and-naming).
@@ -121,18 +124,6 @@ compute. A setting you change by hand, such as `ONEGRID_MODULES` with
 - **Status:** By design.
 - **Source:** [`main.bicep`](../../planetary-computer-pro-poc/deploy/azure/main.bicep)
   (`appProvisionScript`, `fabricPlaneScript`).
-
-### The provisioner sets tags on the resource group
-
-The provisioner's `chatagent` phase, and its `foundry` phase when it creates its own
-Microsoft Foundry account, run `az group create` on the deployment's resource group with the
-tags `onegrid-deploy=1` and `onegrid-workspace=<workspace-id>`.
-
-- **Workaround:** If your organization requires specific resource group tags, check the
-  resource group's tags after the deployment, and reapply them if needed.
-- **Status:** Verify.
-- **Source:** [`deploy.ps1`](../../planetary-computer-pro-poc/infra/deploy.ps1)
-  (`Phase-ChatAgent`, `Phase-Foundry`).
 
 ### Deleting the resource group leaves Fabric and directory objects
 
@@ -279,6 +270,8 @@ the old behavior until you redeploy it from a ref and a package that include the
 | `oneGridRef` worked only with a branch or tag, although its description promised a commit; the source-zip fallback worked only with branches. | The deployment scripts fetch any ref (branch, tag, or full commit SHA), and the fallback downloads the zip for any ref. | Redeploy with a pinned `oneGridRef` if you want one. |
 | The data seed always used the latest release's `onegrid-data.zip`. | `oneGridDataBundleUrl` sets the bundle; its default is unchanged. | No action needed. |
 | Portal and template text used an earlier name for the model service. | The text names Microsoft Foundry throughout. | No action needed. |
+| The provisioner's `chatagent` and `foundry` phases ran `az group create --tags` on the deployment's resource group, which could replace the group's existing tags. | The provisioner merges its `onegrid-deploy` and `onegrid-workspace` tags into the group, and tags what it creates with the template's `tags`. | Takes effect when the deployment fetches the provisioner from a ref with the fix (`oneGridRef`). Reapply any tags an earlier run removed. |
+| The template couldn't tag resources. | `tags` and `tagsByResource` apply to every resource that supports tags. | Redeploy with the tags you need. |
 
 ## Next steps
 

@@ -28,7 +28,8 @@
                  accounts that block a redeploy into the same resource group.
     Aurora       NC A100 v4 size offered to the subscription and Azure ML dedicated-core quota for it
                  (with the 20% managed-endpoint reserve), when the Aurora model is deployed.
-    App Service  Plan SKU offered for Linux in the region, and the Node runtime main.bicep pins.
+    App Service  Plan SKU offered for Linux in the region, plan quota (an ARM preflight validation
+                 of a one-plan template when the resource group exists), and the Node runtime main.bicep pins.
     Policy       Informational: assignments that commonly block this template (storage shared-key or
                  public network access, allowed locations, key vault purge protection, local auth on
                  AI services) and the signs DEPLOY-WITH-COPILOT.md looks for.
@@ -340,21 +341,69 @@ function Get-ArmResources {
 }
 
 function Resolve-BicepName {
-    # Resolves a name variable made only of string literals and other such variables
-    # (for example '${namePrefix}-fabricplane-identity'); returns $null for anything else.
-    param([System.Collections.IDictionary] $Variables, [string] $Name, [int] $Depth = 0)
-    if ($Depth -gt 8 -or -not $Variables.Contains($Name)) { return $null }
-    $expr = ([string]$Variables[$Name]).Trim()
-    if ($expr -notmatch "^'(.*)'$") { return $null }
-    $body = $Matches[1]
-    $resolved = $body
-    foreach ($m in [regex]::Matches($body, '\$\{(\w+)\}')) {
-        $inner = Resolve-BicepName -Variables $Variables -Name $m.Groups[1].Value -Depth ($Depth + 1)
-        if ($null -eq $inner) { return $null }
-        $resolved = $resolved.Replace($m.Value, $inner)
+    # Resolves a name variable such as fabricPlaneIdentityName to the name a deployment with these
+    # settings gets, or $null when it depends on something only Azure knows (uniqueString).
+    # Understands string literals with ${...}, other variables, parameter values ($Settings),
+    # toLower(), `x == 'literal'`, `cond ? a : b`, and the region-code lookup
+    # (regionCodes[?location] ?? location, from variables/locations.json).
+    param(
+        [System.Collections.IDictionary] $Variables,
+        [string] $Name,
+        [scriptblock] $Settings = { param($n) $null },
+        [System.Collections.IDictionary] $RegionCodes = @{},
+        [int] $Depth = 0
+    )
+    if ($Depth -gt 12) { return $null }
+    if ($Variables.Contains($Name)) {
+        return Resolve-BicepExpression -Expression ([string]$Variables[$Name]) -Variables $Variables -Settings $Settings -RegionCodes $RegionCodes -Depth ($Depth + 1)
     }
-    if ($resolved -match '\$\{') { return $null }
-    return $resolved
+    $value = & $Settings $Name
+    if ($null -ne $value) { return [string]$value }
+    return $null
+}
+
+function Resolve-BicepExpression {
+    param([string] $Expression, [System.Collections.IDictionary] $Variables, [scriptblock] $Settings, [System.Collections.IDictionary] $RegionCodes, [int] $Depth)
+    $expr = $Expression.Trim()
+    $resolve = { param($e) Resolve-BicepExpression -Expression $e -Variables $Variables -Settings $Settings -RegionCodes $RegionCodes -Depth ($Depth + 1) }
+    if ($expr -match '^(\w+) \? (.+?) : (.+)$') {
+        $condition = Resolve-BicepName -Variables $Variables -Name $Matches[1] -Settings $Settings -RegionCodes $RegionCodes -Depth ($Depth + 1)
+        $whenTrue, $whenFalse = $Matches[2], $Matches[3]
+        if ($condition -eq 'True') { return & $resolve $whenTrue }
+        if ($condition -eq 'False') { return & $resolve $whenFalse }
+        return $null
+    }
+    if ($expr -match "^(\w+) == '([^']*)'$") {
+        $left = Resolve-BicepName -Variables $Variables -Name $Matches[1] -Settings $Settings -RegionCodes $RegionCodes -Depth ($Depth + 1)
+        if ($null -eq $left) { return $null }
+        return [string]($left -eq $Matches[2])
+    }
+    if ($expr -match '^toLower\((.+)\)$') {
+        $inner = & $resolve $Matches[1]
+        if ($null -eq $inner) { return $null }
+        return $inner.ToLowerInvariant()
+    }
+    if ($expr -match '^regionCodes\[\?location\] \?\? location$') {
+        $location = Resolve-BicepName -Variables $Variables -Name 'location' -Settings $Settings -RegionCodes $RegionCodes -Depth ($Depth + 1)
+        if ($null -eq $location) { return $null }
+        if ($RegionCodes.Contains($location)) { return [string]$RegionCodes[$location] }
+        return $location
+    }
+    if ($expr -match "^'(.*)'$") {
+        $body = $Matches[1]
+        $resolved = $body
+        foreach ($m in [regex]::Matches($body, '\$\{(\w+)\}')) {
+            $inner = Resolve-BicepName -Variables $Variables -Name $m.Groups[1].Value -Settings $Settings -RegionCodes $RegionCodes -Depth ($Depth + 1)
+            if ($null -eq $inner) { return $null }
+            $resolved = $resolved.Replace($m.Value, $inner)
+        }
+        if ($resolved -match '\$\{') { return $null }
+        return $resolved
+    }
+    if ($expr -match '^\w+$') {
+        return Resolve-BicepName -Variables $Variables -Name $expr -Settings $Settings -RegionCodes $RegionCodes -Depth ($Depth + 1)
+    }
+    return $null
 }
 
 function Read-TemplateModel {
@@ -469,11 +518,6 @@ if (-not $template.Source) {
     exit 1
 }
 
-$FabricIdentityName = Resolve-BicepName -Variables $template.Variables -Name 'fabricPlaneIdentityName'
-if (-not $FabricIdentityName) { $FabricIdentityName = 'pcpro-fabricplane-identity' }
-$NamePrefix = Resolve-BicepName -Variables $template.Variables -Name 'namePrefix'
-if (-not $NamePrefix) { $NamePrefix = 'pcpro' }
-
 $script:SelectionKnown = [bool]$ParameterFile
 $paramValues = @{}
 if ($ParameterFile) {
@@ -491,6 +535,18 @@ function Get-Setting {
     if ($template.Defaults.ContainsKey($Name)) { return $template.Defaults[$Name] }
     return $null
 }
+
+# Names the checks look up, resolved from the template for this deployment's naming convention.
+$regionCodesPath = Join-Path $DeployDir 'variables/locations.json'
+$regionCodes = if (Test-Path -LiteralPath $regionCodesPath) { Get-Content -LiteralPath $regionCodesPath -Raw | ConvertFrom-Json -AsHashtable } else { @{} }
+$settingLookup = { param($n) if ($n -eq 'location') { $Location } else { Get-Setting $n } }
+$FabricIdentityName = Resolve-BicepName -Variables $template.Variables -Name 'fabricPlaneIdentityName' -Settings $settingLookup -RegionCodes $regionCodes
+if (-not $FabricIdentityName) { $FabricIdentityName = 'pcpro-fabricplane-identity' }
+$NamePrefix = Resolve-BicepName -Variables $template.Variables -Name 'namePrefix' -Settings $settingLookup -RegionCodes $regionCodes
+if (-not $NamePrefix) { $NamePrefix = 'pcpro' }
+$IsCaf = (Resolve-BicepName -Variables $template.Variables -Name 'isCaf' -Settings $settingLookup -RegionCodes $regionCodes) -eq 'True'
+# The Foundry account name ends in a uniqueString token; match the part before it.
+$FoundryNameStem = if ($IsCaf) { "aif-$NamePrefix-" } else { "$NamePrefix-oai-" }
 
 # Facts for condition evaluation: boolean parameters, emptiness of string parameters, then the
 # boolean variables main.bicep derives from them (evaluated until stable, in any order).
@@ -818,10 +874,12 @@ if ($fabricApplies -eq 'no') {
         $cuNeeded = if ($sku -match '^F(\d+)$') { [int]$Matches[1] } else { 0 }
         $skus = Invoke-ArmGet -Path "/subscriptions/$SubscriptionId/providers/Microsoft.Fabric/skus" -ApiVersion '2023-11-01'
         if ($skus.Ok) {
-            $entry = @($skus.Json.value | Where-Object { $_.name -eq $sku }) | Select-Object -First 1
-            if ($entry -and (Test-RegionInList -Region $Location -List @($entry.locations))) {
+            # The SKU list has one entry per SKU and region, so look across all entries for the SKU.
+            $entries = @($skus.Json.value | Where-Object { $_.name -eq $sku })
+            $skuRegions = @($entries | ForEach-Object { @($_.locations) })
+            if ($entries.Count -and (Test-RegionInList -Region $Location -List $skuRegions)) {
                 Add-Result -Area 'Fabric' -Check "Capacity SKU $sku" -Status PASS -Detail "offered in $Location"
-            } elseif ($entry) {
+            } elseif ($entries.Count) {
                 Add-Result -Area 'Fabric' -Check "Capacity SKU $sku" -Status FAIL -Detail "not offered in $Location" -Fix 'Pick another fabricCapacitySku or region, or reuse an existing capacity (fabricCapacityId).' -Applies $createApplies
             } else {
                 Add-Result -Area 'Fabric' -Check "Capacity SKU $sku" -Status WARN -Detail 'SKU not returned by Microsoft.Fabric/skus' -Fix 'Check the SKU name (F2 ... F2048).' -Applies $createApplies
@@ -945,7 +1003,7 @@ if ($aiApplies -eq 'no') {
     if ($ResourceGroupName) {
         $deleted = Invoke-AzCli -Arguments @('cognitiveservices', 'account', 'list-deleted', '--subscription', $SubscriptionId)
         if ($deleted.Ok) {
-            $rgPattern = '/resourceGroups/' + [regex]::Escape($ResourceGroupName) + "/deletedAccounts/$NamePrefix-oai-"
+            $rgPattern = '/resourceGroups/' + [regex]::Escape($ResourceGroupName) + "/deletedAccounts/$FoundryNameStem"
             $blocking = @($deleted.Json | Where-Object { [string]$_.id -imatch $rgPattern })
             if ($blocking.Count) {
                 $names = ($blocking | ForEach-Object { "$($_.name) ($($_.location))" }) -join ', '
@@ -1034,6 +1092,38 @@ if ($appApplies -eq 'no') {
     } else {
         Add-Result -Area 'App Service' -Check "Plan SKU $planSku (Linux)" -Status WARN -Detail "cannot list App Service locations: $($locations.Error)" -Applies $appApplies
     }
+    # Plan quota: a region can offer the SKU while the subscription's App Service quota there is 0,
+    # and the quota API doesn't always reflect what preflight enforces. Ask ARM preflight directly by
+    # validating a one-plan template (validation creates nothing). It needs an existing group.
+    if ($rgExists) {
+        $probe = [ordered]@{
+            '$schema'      = 'https://schema.management.azure.com/schemas/2019-04-01/deploymentTemplate.json#'
+            contentVersion = '1.0.0.0'
+            resources      = @([ordered]@{
+                    type       = 'Microsoft.Web/serverfarms'
+                    apiVersion = '2023-12-01'
+                    name       = 'onegrid-quota-probe'
+                    location   = $Location
+                    kind       = 'linux'
+                    sku        = @{ name = $planSku }
+                    properties = @{ reserved = $true }
+                })
+        }
+        $probePath = Join-Path ([IO.Path]::GetTempPath()) "onegrid-plan-probe-$([guid]::NewGuid().ToString('n')).json"
+        $probe | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath $probePath -Encoding utf8
+        try {
+            $validation = Invoke-AzCli -Arguments @('deployment', 'group', 'validate', '--resource-group', $ResourceGroupName, '--template-file', $probePath, '--subscription', $SubscriptionId)
+        } finally { Remove-Item -LiteralPath $probePath -Force -ErrorAction SilentlyContinue }
+        if ($validation.Ok) {
+            Add-Result -Area 'App Service' -Check "Plan quota $planSku" -Status PASS -Detail "ARM preflight accepts a $planSku plan in $Location"
+        } elseif ("$($validation.Error)" -match 'OverQuota') {
+            Add-Result -Area 'App Service' -Check "Plan quota $planSku" -Status FAIL -Detail "the subscription has no $planSku App Service quota in $Location (SubscriptionIsOverQuotaForSku)" -Fix 'Request App Service quota (Quotas blade, provider App Service), or choose another region or chatAgentAppServiceSku.' -Applies $appApplies
+        } else {
+            Add-Result -Area 'App Service' -Check "Plan quota $planSku" -Status WARN -Detail "cannot confirm quota: $($validation.Error)" -Applies $appApplies
+        }
+    } else {
+        Add-Result -Area 'App Service' -Check "Plan quota $planSku" -Status WARN -Detail 'cannot confirm App Service plan quota before the resource group exists' -Fix 'Create the resource group and re-run, or run az deployment group validate; a missing quota fails with SubscriptionIsOverQuotaForSku.' -Applies $appApplies
+    }
     if ($template.LinuxFxVersion) {
         $runtimes = Invoke-AzCli -Arguments @('webapp', 'list-runtimes', '--os-type', 'linux')
         if ($runtimes.Ok) {
@@ -1082,6 +1172,16 @@ if ($rgExists) {
 if (-not $pa.Ok) {
     Add-Result -Area 'Policy' -Check 'Policy assignments' -Status WARN -Detail "cannot list policy assignments: $($pa.Error)" -Fix 'Ask the platform team which deny policies apply to the subscription.'
 } else {
+    # --disable-scope-strict-match also returns assignments on other resource groups in the
+    # subscription; keep only those whose scope contains the deployment's resource group (or the
+    # subscription when no group is given). Management-group assignments are inherited.
+    $targetScope = if ($ResourceGroupName) { "$subscriptionScope/resourceGroups/$ResourceGroupName" } else { $subscriptionScope }
+    $assignments = @($assignments | Where-Object {
+            $scope = [string]$_.scope
+            $scope -like '/providers/Microsoft.Management/*' -or
+            $targetScope.Equals($scope, [StringComparison]::OrdinalIgnoreCase) -or
+            $targetScope.StartsWith($scope.TrimEnd('/') + '/', [StringComparison]::OrdinalIgnoreCase)
+        })
     $assignments = @($assignments | Where-Object { $_.enforcementMode -ne 'DoNotEnforce' } | Sort-Object id -Unique)
     $hits = @{}
     $definitionCache = @{}

@@ -7,11 +7,14 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param openAiName string
 
 resource openAi 'Microsoft.CognitiveServices/accounts@2024-10-01' = {
   name: openAiName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.CognitiveServices/accounts'] ?? {})
   kind: 'OpenAI'
   sku: {
     name: 'S0'

@@ -7,6 +7,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param amlWorkspaceName string
 param auroraDeploymentName string
 param auroraEndpointName string
@@ -27,6 +29,7 @@ resource auroraDeployment 'Microsoft.MachineLearningServices/workspaces/onlineEn
   parent: auroraEndpoint
   name: auroraDeploymentName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.MachineLearningServices/workspaces/onlineEndpoints/deployments'] ?? {})
   sku: {
     name: 'Default'
     capacity: 1

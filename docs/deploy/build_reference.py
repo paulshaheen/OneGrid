@@ -45,6 +45,13 @@ GROUPS: list[tuple[str, str, list[str]]] = [
          "deployOneGridApp", "deployOneGridData"],
     ),
     (
+        "Naming and tags",
+        "How resources are named and tagged. `legacy` keeps the names earlier versions used, so "
+        "redeploying an existing environment updates it in place; `caf` builds Cloud Adoption "
+        "Framework names from the prefix, environment, and region. Tags apply either way.",
+        ["namingConvention", "workloadPrefix", "environmentType", "tags", "tagsByResource"],
+    ),
+    (
         "Storage policy exemption",
         "Use only when Azure Policy disables shared-key or public network access on new "
         "storage accounts and your organization approves the exemption.",
@@ -132,6 +139,10 @@ NOTES: dict[str, str] = {
                             "versioned package for production.",
     "oneGridRef": "Pin a release tag or a commit SHA for production; a branch such as "
                   "`main` changes under you.",
+    "namingConvention": "Switching an existing environment from `legacy` to `caf` deploys a "
+                        "second set of resources under the new names; it doesn't rename the "
+                        "existing ones.",
+    "workloadPrefix": "Used only with `caf` naming.",
     "oneGridDataBundleUrl": "The default points at the latest release's bundle. Pin a "
                             "versioned bundle for production.",
     "deploymentToken": "Don't set it. Every deployment gets a new Aurora Key Vault name and "

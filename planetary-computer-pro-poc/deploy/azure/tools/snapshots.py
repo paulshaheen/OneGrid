@@ -102,6 +102,9 @@ def compare_values(old: object, new: object, path: str, problems: list[str], not
     if isinstance(old, dict) and isinstance(new, dict):
         for key in sorted(set(old) | set(new)):
             child = f"{path}.{key}" if path else key
+            if key == "tags" and old.get(key, {}) == {} and new.get(key, {}) == {}:
+                # An empty tag set and no tags property mean the same thing to ARM.
+                continue
             if key not in new:
                 problems.append(f"{child}: removed (was {short(old[key])})")
             elif key not in old:

@@ -9,6 +9,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param acrContributorRoleId string
 param acrPullRoleId string
 param amlWorkspaceName string
@@ -32,7 +34,7 @@ param deploySampleStorage bool
 param deployScriptStorage bool
 param logAnalyticsName string
 param modelOutputsContainerName string
-param namePrefix string
+param auroraImageBuildScriptName string
 param oneGridRef string
 param oneGridRepoUrl string
 param sampleStorageName string
@@ -74,6 +76,7 @@ var scriptStorageSettings = deployScriptStorage ? {
 resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
   name: logAnalyticsName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.OperationalInsights/workspaces'] ?? {})
   properties: {
     sku: {
       name: 'PerGB2018'
@@ -85,6 +88,7 @@ resource logAnalytics 'Microsoft.OperationalInsights/workspaces@2023-09-01' = {
 resource containerAppsEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
   name: containerAppsEnvName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.App/managedEnvironments'] ?? {})
   properties: {
     appLogsConfiguration: {
       destination: 'log-analytics'
@@ -99,6 +103,7 @@ resource containerAppsEnv 'Microsoft.App/managedEnvironments@2024-03-01' = {
 resource auroraJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@2023-01-31' = {
   name: auroraJobIdentityName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.ManagedIdentity/userAssignedIdentities'] ?? {})
 }
 
 // Dedicated registry for the pipeline image so each deployment is self-contained (no
@@ -106,6 +111,7 @@ resource auroraJobIdentity 'Microsoft.ManagedIdentity/userAssignedIdentities@202
 resource auroraAcr 'Microsoft.ContainerRegistry/registries@2023-11-01-preview' = if (deployAuroraJob && empty(auroraJobImage)) {
   name: auroraAcrName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.ContainerRegistry/registries'] ?? {})
   sku: {
     name: 'Basic'
   }
@@ -142,8 +148,9 @@ resource auroraJobAcrContributor 'Microsoft.Authorization/roleAssignments@2022-0
 // the job fail with MANIFEST_UNKNOWN. This server-side ACR Task build (az acr build) makes
 // the one-click deploy self-contained — no manual post-deploy `az acr build`.
 resource auroraImageBuild 'Microsoft.Resources/deploymentScripts@2023-08-01' = if (buildAuroraImage) {
-  name: '${namePrefix}-aurora-image-build'
+  name: auroraImageBuildScriptName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Resources/deploymentScripts'] ?? {})
   kind: 'AzureCLI'
   identity: {
     type: 'UserAssigned'
@@ -204,6 +211,7 @@ resource auroraJobMlRole 'Microsoft.Authorization/roleAssignments@2022-04-01' = 
 resource auroraJob 'Microsoft.App/jobs@2024-03-01' = {
   name: auroraJobName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.App/jobs'] ?? {})
   identity: {
     type: 'UserAssigned'
     userAssignedIdentities: {

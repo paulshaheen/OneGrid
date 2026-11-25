@@ -31,8 +31,10 @@ Costs fall into three kinds. Plan for each one separately:
   content bill for what they hold.
 
 The template creates every resource in one resource group, so the resource group is the
-simplest scope for cost analysis and budgets. The template sets no cost tags; add the tags
-your organization uses through your own infrastructure as code.
+simplest scope for cost analysis and budgets. To break costs down further, set the
+`tags` parameter (for example `costCenter` and `owner`). The template applies it to every
+resource that supports tags, and `namingConvention` = `caf` adds `workload` and
+`environment` tags.
 
 ## Cost drivers by component
 

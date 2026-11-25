@@ -241,6 +241,80 @@ class ModuleConventionTests(unittest.TestCase):
         self.assertEqual(check_modules.check(HERE.parent / "main.bicep"), [])
 
 
+# Azure name-length limits for the types the template deploys (last name segment).
+NAME_LIMITS = {
+    "Microsoft.Storage/storageAccounts": 24,
+    "Microsoft.KeyVault/vaults": 24,
+    "Microsoft.Orbital/geoCatalogs": 24,
+    "Microsoft.ContainerRegistry/registries": 50,
+    "Microsoft.App/jobs": 32,
+    "Microsoft.App/managedEnvironments": 60,
+    "Microsoft.MachineLearningServices/workspaces": 33,
+    "Microsoft.MachineLearningServices/workspaces/onlineEndpoints": 32,
+    "Microsoft.MachineLearningServices/workspaces/onlineEndpoints/deployments": 32,
+    "Microsoft.OperationalInsights/workspaces": 63,
+    "Microsoft.Insights/components": 260,
+    "Microsoft.Web/sites": 60,
+    "Microsoft.Web/serverfarms": 60,
+    "Microsoft.CognitiveServices/accounts": 64,
+    "Microsoft.Fabric/capacities": 63,
+    "Microsoft.ManagedIdentity/userAssignedIdentities": 128,
+    "Microsoft.Resources/deploymentScripts": 90,
+}
+# Types that don't take tags (child or extension resources).
+UNTAGGED = ("Microsoft.Authorization/roleAssignments", "/blobServices", "/containers",
+            "Microsoft.CognitiveServices/accounts/deployments", "Microsoft.Graph/")
+
+
+class CafNamingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        path = snapshots.SNAPSHOT_DIR / "caf-tags.snapshot.json"
+        cls.resources = json.loads(path.read_text(encoding="utf-8"))["predictedResources"]
+
+    def test_caf_names_fit_their_limits_at_the_longest_inputs(self):
+        checked = 0
+        for r in self.resources:
+            limit = NAME_LIMITS.get(r["type"])
+            if limit is None:
+                continue
+            last = str(r["name"]).split("/")[-1]
+            with self.subTest(type=r["type"], name=last):
+                self.assertLessEqual(len(last), limit)
+                checked += 1
+        self.assertGreaterEqual(checked, 23)
+
+    def test_caf_names_are_distinct_and_lowercase_where_required(self):
+        names = [r["name"] for r in self.resources if not r["type"].endswith("roleAssignments")]
+        self.assertEqual(len(names), len(set(names)))
+        for r in self.resources:
+            if r["type"] in ("Microsoft.Storage/storageAccounts", "Microsoft.ContainerRegistry/registries",
+                             "Microsoft.Orbital/geoCatalogs", "Microsoft.Fabric/capacities"):
+                with self.subTest(name=r["name"]):
+                    self.assertRegex(r["name"], r"^[a-z][a-z0-9]+$")
+
+    def test_every_taggable_resource_is_tagged(self):
+        tagged = 0
+        for r in self.resources:
+            if any(marker in r["type"] for marker in UNTAGGED):
+                continue
+            with self.subTest(type=r["type"], name=r["name"]):
+                tags = r.get("tags") or {}
+                self.assertEqual(tags.get("costCenter"), "1234")
+                self.assertEqual(tags.get("workload"), "onegrid")
+                self.assertEqual(tags.get("environment"), "prod")
+                if r["type"] == "Microsoft.Web/sites":
+                    self.assertEqual(tags.get("tier"), "web")
+                tagged += 1
+        self.assertGreaterEqual(tagged, 23)
+
+    def test_storage_keeps_the_policy_exemption_tag(self):
+        for r in self.resources:
+            if r["type"] == "Microsoft.Storage/storageAccounts" and not r["name"].endswith("ml"):
+                with self.subTest(name=r["name"]):
+                    self.assertEqual(r["tags"].get("SecurityControl"), "Ignore")
+
+
 class SnapshotScenarioTests(unittest.TestCase):
     def test_every_scenario_has_a_committed_snapshot(self):
         for param_file in sorted(snapshots.SNAPSHOT_DIR.glob("*.bicepparam")):

@@ -8,6 +8,8 @@
 targetScope = 'resourceGroup'
 
 param location string
+param baseTags object
+param tagsByResource object
 param amlApplicationInsightsName string
 param amlKeyVaultName string
 param amlStorageName string
@@ -17,6 +19,7 @@ param auroraEndpointName string
 resource amlStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
   name: amlStorageName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Storage/storageAccounts'] ?? {})
   sku: {
     name: 'Standard_LRS'
   }
@@ -31,6 +34,7 @@ resource amlStorage 'Microsoft.Storage/storageAccounts@2023-05-01' = {
 resource amlKeyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
   name: amlKeyVaultName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.KeyVault/vaults'] ?? {})
   properties: {
     tenantId: subscription().tenantId
     sku: {
@@ -46,6 +50,7 @@ resource amlKeyVault 'Microsoft.KeyVault/vaults@2023-07-01' = {
 resource amlApplicationInsights 'Microsoft.Insights/components@2020-02-02' = {
   name: amlApplicationInsightsName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.Insights/components'] ?? {})
   kind: 'web'
   properties: {
     Application_Type: 'web'
@@ -55,6 +60,7 @@ resource amlApplicationInsights 'Microsoft.Insights/components@2020-02-02' = {
 resource amlWorkspace 'Microsoft.MachineLearningServices/workspaces@2023-10-01' = {
   name: amlWorkspaceName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.MachineLearningServices/workspaces'] ?? {})
   identity: {
     type: 'SystemAssigned'
   }
@@ -70,6 +76,7 @@ resource auroraEndpoint 'Microsoft.MachineLearningServices/workspaces/onlineEndp
   parent: amlWorkspace
   name: auroraEndpointName
   location: location
+  tags: union(baseTags, tagsByResource[?'Microsoft.MachineLearningServices/workspaces/onlineEndpoints'] ?? {})
   identity: {
     type: 'SystemAssigned'
   }

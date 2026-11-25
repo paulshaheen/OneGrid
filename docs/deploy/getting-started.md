@@ -324,6 +324,8 @@ the full design.
 | Provisioner source | `oneGridRepoUrl`, `oneGridRef` | The public repository, `main` | Pin a release tag or a full commit SHA |
 | Application package | `oneGridAppPackageUrl` | The `app-latest` release asset | Pin a versioned package |
 | Historical data bundle | `oneGridDataBundleUrl` | The latest release's `onegrid-data.zip` | Pin a versioned bundle when you seed data |
+| Naming | `namingConvention`, `workloadPrefix`, `environmentType` | `legacy` (the `pcpro` names) | Your naming standard. Choose `caf` before the first deployment; switching later deploys a second set of resources |
+| Tags | `tags`, `tagsByResource` | None | The tags your policies and cost reports need |
 
 The [cost estimate](cost-estimate.md) explains how each choice affects cost, and the
 [known issues](known-issues.md#mutable-source-defaults) explain the source defaults.
