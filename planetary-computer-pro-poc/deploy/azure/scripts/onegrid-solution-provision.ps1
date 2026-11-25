@@ -41,7 +41,10 @@ try { [Console]::OutputEncoding = [System.Text.Encoding]::UTF8 } catch {}
 # apt-get + curl available but NO az CLI, git, python or sudo preinstalled. deploy.ps1
 # shells out to the az CLI, so `az` is REQUIRED; `git` is optional - the clone step
 # below falls back to a source-zip download when git is unavailable.
-function Have($cmd) { [bool](Get-Command $cmd -ErrorAction SilentlyContinue) }
+# -ErrorAction Ignore, not SilentlyContinue: SilentlyContinue still records a CommandNotFound
+# error, and the deployment-script service reports the FIRST recorded error as the script's
+# failure, hiding the real one.
+function Have($cmd) { [bool](Get-Command $cmd -ErrorAction Ignore) }
 
 function Invoke-Bash([string]$cmd) {
   # Run a bash command, streaming its combined output to the deployment-script log.
