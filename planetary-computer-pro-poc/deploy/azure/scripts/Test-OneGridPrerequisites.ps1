@@ -529,6 +529,18 @@ if ($ParameterFile) {
     }
 }
 
+# A parameter file for the subscription entry point (parameters/subscription/) carries
+# resourceGroupName, which main.bicep doesn't declare, and always deploys with caf naming.
+$script:SubscriptionEntryFile = $false
+if ($ParameterFile -and $script:SelectionKnown) {
+    $usesEntry = (Get-Content -LiteralPath $ParameterFile -Raw) -match 'main\.subscription\.bicep'
+    if ($usesEntry -or $paramValues.ContainsKey('resourceGroupName') -or $ParameterFile -match '[\\/]parameters[\\/]subscription[\\/]') {
+        $script:SubscriptionEntryFile = $true
+        [void]$paramValues.Remove('resourceGroupName')
+        $paramValues['namingConvention'] = 'caf'
+    }
+}
+
 function Get-Setting {
     param([string] $Name)
     if ($paramValues.ContainsKey($Name)) { return $paramValues[$Name] }

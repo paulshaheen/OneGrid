@@ -252,6 +252,43 @@ Get-AzDeploymentScriptLog -ResourceGroupName $resourceGroup -Name pcpro-onegrid-
 (Get-AzResourceGroupDeployment -ResourceGroupName $resourceGroup -Name onegrid).Outputs
 ```
 
+## Deploy at subscription scope
+
+[`main.subscription.bicep`](../../planetary-computer-pro-poc/deploy/azure/main.subscription.bicep),
+compiled to `azuredeploy.subscription.json`, creates the workload resource group and deploys
+the stamp into it in one deployment, the way landing zone accelerators do. It always uses
+Cloud Adoption Framework naming (`namingConvention` = `caf`), tags the resource group with
+`workload`, `environment`, and your `tags`, and names the group
+`rg-<workloadPrefix>-<environmentType>-<region code>` unless you set `resourceGroupName`.
+It takes the same parameters as `main.bicep`, and `workloadPrefix` is required. You need
+permission to create resource groups and role assignments in the subscription.
+
+Start from
+[`parameters/subscription/caf-baseline.bicepparam`](../../planetary-computer-pro-poc/deploy/azure/parameters/subscription/caf-baseline.bicepparam)
+or its JSON twin. Replace the prefix and the tag placeholders, then preview and deploy:
+
+```powershell
+$location = 'westeurope'
+$params = 'C:\deployment\caf-baseline.bicepparam'
+az deployment sub validate --location $location --name onegrid --parameters $params
+az deployment sub what-if --location $location --name onegrid --parameters $params
+az deployment sub create --location $location --name onegrid --parameters $params
+```
+
+With Azure PowerShell, use `Test-AzSubscriptionDeployment`,
+`New-AzSubscriptionDeployment -WhatIf`, and `New-AzSubscriptionDeployment` with
+`-Location` and `-TemplateParameterFile`.
+
+The subscription deployment's outputs include `resourceGroupName` and `stampDeploymentName`,
+the name of the resource-group deployment inside the group. Pass both to
+`Test-OneGridDeployment.ps1`, and read the stamp's other outputs from that deployment. For
+the prerequisite check, pass the subscription-scope parameter file and the resource group
+name; the script applies `caf` naming for it.
+
+Choose the naming convention before the first deployment. Pointing the subscription entry at
+a group that a `legacy` deployment created deploys a second set of resources with `caf`
+names alongside the first.
+
 ## Validate the deployment
 
 Run the deployment validation script, the automated version of the

@@ -16,6 +16,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 
 import check_dependencies as deps  # noqa: E402
+import build_subscription_entry as sub_entry  # noqa: E402
 import check_modules  # noqa: E402
 import snapshots  # noqa: E402
 
@@ -313,6 +314,42 @@ class CafNamingTests(unittest.TestCase):
             if r["type"] == "Microsoft.Storage/storageAccounts" and not r["name"].endswith("ml"):
                 with self.subTest(name=r["name"]):
                     self.assertEqual(r["tags"].get("SecurityControl"), "Ignore")
+
+
+class SubscriptionEntryTests(unittest.TestCase):
+    ENTRY_JSON = HERE.parent / "azuredeploy.subscription.json"
+
+    def test_generated_entry_is_current(self):
+        current = sub_entry.ENTRY.read_bytes().decode("utf-8").replace(chr(13) + chr(10), chr(10))
+        self.assertEqual(current, sub_entry.render(), "run tools/build_subscription_entry.py")
+
+    def test_entry_takes_main_parameters_plus_resource_group(self):
+        main_params = set(TEMPLATE["parameters"])
+        entry = json.loads(self.ENTRY_JSON.read_text(encoding="utf-8"))
+        entry_params = set(entry["parameters"])
+        self.assertEqual(entry_params, (main_params - sub_entry.SKIP) | {"resourceGroupName"})
+        self.assertNotIn("defaultValue", entry["parameters"]["workloadPrefix"], "workloadPrefix is required")
+        self.assertEqual(entry["parameters"]["refreshServicePrincipalSecret"]["type"], "securestring")
+
+    def test_entry_uses_caf_naming_and_one_resource_group(self):
+        entry = json.loads(self.ENTRY_JSON.read_text(encoding="utf-8"))
+        resources = entry["resources"].values() if isinstance(entry["resources"], dict) else entry["resources"]
+        types = sorted(r["type"] for r in resources)
+        self.assertEqual(types, ["Microsoft.Resources/deployments", "Microsoft.Resources/resourceGroups"])
+        self.assertEqual(entry["variables"]["namingConvention"], "caf")
+
+    def test_subscription_parameter_files_use_entry_parameters(self):
+        entry = json.loads(self.ENTRY_JSON.read_text(encoding="utf-8"))
+        folder = HERE.parent / "parameters" / "subscription"
+        files = sorted(folder.glob("*.parameters.json"))
+        self.assertTrue(files)
+        for path in files:
+            with self.subTest(file=path.name):
+                values = json.loads(path.read_text(encoding="utf-8"))["parameters"]
+                self.assertLessEqual(set(values), set(entry["parameters"]))
+                self.assertIn("workloadPrefix", values)
+                twin = path.with_name(path.name.replace(".parameters.json", ".bicepparam"))
+                self.assertIn("using '../../main.subscription.bicep'", twin.read_text(encoding="utf-8"))
 
 
 class SnapshotScenarioTests(unittest.TestCase):

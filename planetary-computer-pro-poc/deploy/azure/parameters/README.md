@@ -11,6 +11,14 @@ Ready-made parameter files for the OneGrid template. Each scenario has a JSON fi
 | Brownfield | [`brownfield-existing-capacity.parameters.json`](brownfield-existing-capacity.parameters.json) | [`brownfield-existing-capacity.bicepparam`](brownfield-existing-capacity.bicepparam) | The baseline components on an existing Fabric capacity, with an existing sign-in registration and refresh service principal |
 | Weather inference | [`weather-aurora.parameters.json`](weather-aurora.parameters.json) | [`weather-aurora.bicepparam`](weather-aurora.bicepparam) | The Aurora endpoint and GPU deployment, the forecast job, and the storage it publishes to. No Fabric plane, web app, GeoCatalog, or Foundry model |
 
+## Subscription scope
+
+[`subscription/caf-baseline.bicepparam`](subscription/caf-baseline.bicepparam) and its JSON
+twin deploy the baseline through [`main.subscription.bicep`](../main.subscription.bicep):
+the template creates the resource group and uses Cloud Adoption Framework names and tags.
+Set `workloadPrefix` and replace the tag placeholders. See
+[Deploy at subscription scope](../../../../docs/deploy/deploy-cli.md#deploy-at-subscription-scope).
+
 ## Before you deploy
 
 1. Copy the file to a folder outside the repository, and edit the copy.
@@ -38,7 +46,7 @@ Ready-made parameter files for the OneGrid template. Each scenario has a JSON fi
   every file sets each component switch.
 - **Pin for production.** `baseline-full` sets `oneGridRef` and `oneGridAppPackageUrl` to the
   template defaults, which track `main` and the `app-latest` release. Pin a release tag and a
-  versioned package for production; a commit SHA doesn't work for `oneGridRef`.
+  versioned package for production; `oneGridRef` also accepts a full commit SHA.
 - **Relative template path.** Each `.bicepparam` file starts with `using '../main.bicep'`. If
   you move a copy, update the path.
 
