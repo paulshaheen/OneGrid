@@ -13,10 +13,15 @@ Part of the [OneGrid landing zone design guide](../architecture/design-guide.md)
 [Parameter reference](reference/parameters.md)
 
 This page lists what you pay for in a OneGrid deployment, based on the SKUs and settings in
-the template's defaults. It doesn't quote prices: they vary by region, agreement, and currency,
-and some services are in preview. Use the
-[Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/) to price your
-selection, and confirm actual spend with Microsoft Cost Management.
+the template's defaults. Prices vary by region, agreement, and currency, and some services are in
+preview. To price a deployment, use the [OneGrid cost estimator](cost-estimator/README.md):
+
+- It prices every component at Azure list prices, by T-shirt size, data volume, HA/DR and backup
+  option, and service choice.
+- Every line links to the
+  [Azure pricing calculator](https://azure.microsoft.com/pricing/calculator/).
+
+Confirm actual spend with Microsoft Cost Management.
 
 ## How OneGrid is billed
 
@@ -89,6 +94,9 @@ resource group removes a capacity that the template created, but not an existing
 supplied.
 
 ## Estimate your deployment
+
+The [OneGrid cost estimator](cost-estimator/README.md) does these steps for you. To do them by
+hand in the calculator:
 
 1. List the components you'll deploy and their SKUs from your parameter file. The
    [parameter reference](reference/parameters.md) shows every default.
