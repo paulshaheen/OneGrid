@@ -1,0 +1,568 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OneGrid Azure cost estimator</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4; --surface: #fcfcfb; --surface-2: #f0efec; --line: #e2e1dc;
+    --text: #0b0b0b; --text-2: #52514e; --text-3: #7a7974;
+    --accent: #2a78d6; --accent-soft: #e6f0fc; --warn-bg: #fff6e0; --warn-line: #eda100;
+    --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a; --s4: #eda100; --s5: #e87ba4; --s6: #6250d6;
+    --radius: 10px; --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { color-scheme: dark;
+      --bg: #121211; --surface: #1a1a19; --surface-2: #23231f; --line: #34342f;
+      --text: #f0efec; --text-2: #c3c2b7; --text-3: #8f8e86;
+      --accent: #3987e5; --accent-soft: #1b2a3d; --warn-bg: #2b2412; --warn-line: #c98500;
+      --s1: #3987e5; --s2: #d95926; --s3: #199e70; --s4: #c98500; --s5: #d55181; --s6: #9085e9; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background: var(--bg); color: var(--text); }
+  a { color: var(--accent); }
+  header.top { padding: 18px 24px 14px; border-bottom: 1px solid var(--line); background: var(--surface); display: flex; gap: 16px; align-items: baseline; flex-wrap: wrap; }
+  header.top h1 { font-size: 19px; margin: 0; letter-spacing: -0.01em; }
+  header.top .sub { color: var(--text-2); font-size: 13px; }
+  .layout { display: grid; grid-template-columns: 380px minmax(0, 1fr); min-height: calc(100vh - 60px); }
+  aside { border-right: 1px solid var(--line); background: var(--surface); padding: 14px 16px 40px; overflow-y: auto; max-height: calc(100vh - 60px); position: sticky; top: 0; }
+  main { padding: 18px 24px 60px; min-width: 0; }
+  h2 { font-size: 15px; margin: 0 0 10px; }
+  h3 { font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-2); margin: 18px 0 8px; }
+  .cards { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .card { border: 1px solid var(--line); border-radius: 8px; padding: 7px 4px; text-align: center; cursor: pointer; background: var(--surface); color: var(--text); font: inherit; }
+  .card b { display: block; font-size: 16px; }
+  .card span { font-size: 11px; color: var(--text-2); }
+  .card[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); box-shadow: inset 0 0 0 1px var(--accent); }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chip { border: 1px solid var(--line); border-radius: 999px; padding: 4px 10px; font: inherit; font-size: 12.5px; background: var(--surface); color: var(--text); cursor: pointer; }
+  .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--text); box-shadow: inset 0 0 0 1px var(--accent); }
+  .blurb { font-size: 12.5px; color: var(--text-2); margin: 6px 0 0; }
+  details.sec { border-top: 1px solid var(--line); padding: 8px 0; }
+  details.sec > summary { cursor: pointer; font-weight: 600; font-size: 13.5px; list-style: none; display: flex; justify-content: space-between; align-items: center; }
+  details.sec > summary::after { content: "+"; color: var(--text-3); font-weight: 400; }
+  details.sec[open] > summary::after { content: "–"; }
+  .field { display: grid; grid-template-columns: 1fr 140px; gap: 8px; align-items: center; margin: 7px 0; }
+  .field label { font-size: 12.5px; color: var(--text-2); }
+  .field input[type=number], .field select { width: 100%; padding: 5px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; }
+  .field input[type=checkbox] { justify-self: end; width: 18px; height: 18px; accent-color: var(--accent); }
+  .field.hidden { display: none; }
+  .help { grid-column: 1 / -1; font-size: 11.5px; color: var(--text-3); margin-top: -4px; }
+  .derived { font-size: 12px; color: var(--text-2); background: var(--surface-2); border-radius: 6px; padding: 6px 8px; margin-top: 6px; font-family: var(--mono); }
+  .btnrow { display: flex; gap: 8px; flex-wrap: wrap; margin: 10px 0; }
+  button.btn { font: inherit; font-size: 13px; padding: 6px 12px; border-radius: 7px; border: 1px solid var(--line); background: var(--surface); color: var(--text); cursor: pointer; }
+  button.btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .scenario { color: var(--text-2); font-size: 13px; margin-bottom: 12px; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+  .tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 12px 14px; }
+  .tile .k { font-size: 12px; color: var(--text-2); }
+  .tile .v { font-size: 26px; font-weight: 650; letter-spacing: -0.02em; margin-top: 2px; font-variant-numeric: tabular-nums; }
+  .tile .s { font-size: 12px; color: var(--text-3); margin-top: 2px; }
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 16px; }
+  .panel .note { font-size: 12.5px; color: var(--text-2); }
+  .warns { background: var(--warn-bg); border: 1px solid var(--line); border-left: 4px solid var(--warn-line); border-radius: var(--radius); padding: 10px 14px; margin-bottom: 16px; font-size: 13px; }
+  .warns ul { margin: 6px 0 0; padding-left: 18px; }
+  .warns li { margin: 3px 0; }
+  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; }
+  .hbar { display: grid; grid-template-columns: 190px minmax(0, 1fr) 96px; gap: 8px; align-items: center; margin: 5px 0; font-size: 12.5px; }
+  .hbar .lab { color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hbar .track { height: 14px; position: relative; }
+  .hbar .fill { height: 14px; background: var(--s1); border-radius: 0 4px 4px 0; min-width: 2px; }
+  .hbar .val { text-align: right; font-variant-numeric: tabular-nums; }
+  .cmp { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; align-items: end; height: 220px; padding: 8px 4px 0; border-bottom: 1px solid var(--line); }
+  .col { display: flex; flex-direction: column-reverse; height: 100%; justify-content: flex-start; position: relative; cursor: default; }
+  .col .seg { width: 100%; border-top: 2px solid var(--surface); }
+  .col .seg:last-child { border-radius: 4px 4px 0 0; }
+  .col .tot { position: absolute; left: 0; right: 0; text-align: center; font-size: 11.5px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .col.current { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px; }
+  .cmplabels { display: grid; grid-template-columns: repeat(5, 1fr); gap: 14px; text-align: center; font-size: 12px; color: var(--text-2); padding-top: 6px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 10px 16px; font-size: 12px; color: var(--text-2); margin-top: 10px; }
+  .legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+  .tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 6px 24px rgba(0,0,0,.14); z-index: 20; display: none; min-width: 180px; }
+  .tip .row { display: flex; justify-content: space-between; gap: 12px; font-variant-numeric: tabular-nums; }
+  table.bom { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  table.bom th { text-align: left; font-weight: 600; color: var(--text-2); border-bottom: 1px solid var(--line); padding: 6px 6px; position: sticky; top: 0; background: var(--surface); }
+  table.bom td { border-bottom: 1px solid var(--line); padding: 6px 6px; vertical-align: top; }
+  table.bom td:nth-child(5) { white-space: nowrap; }
+  table.bom td.num, table.bom th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  table.bom tr.cat td { background: var(--surface-2); font-weight: 600; }
+  table.bom .meter { color: var(--text-3); font-size: 11.5px; margin-top: 2px; }
+  table.bom .links a { white-space: nowrap; margin-right: 8px; }
+  .muted { color: var(--text-3); }
+  .zero td { color: var(--text-3); }
+  ol.steps li, ul.assump li { margin: 4px 0; font-size: 13px; }
+  code { font-family: var(--mono); font-size: 12px; background: var(--surface-2); padding: 1px 4px; border-radius: 4px; }
+  .toast { position: fixed; bottom: 18px; left: 50%; transform: translateX(-50%); background: var(--text); color: var(--surface); padding: 8px 14px; border-radius: 8px; font-size: 13px; display: none; z-index: 30; }
+  @media (max-width: 1100px) { .layout { grid-template-columns: 1fr; } aside { position: static; max-height: none; border-right: 0; border-bottom: 1px solid var(--line); } .grid2 { grid-template-columns: 1fr; } .tiles { grid-template-columns: repeat(2, 1fr); } }
+  @media print { aside, .btnrow, .tip { display: none !important; } .layout { grid-template-columns: 1fr; } body { background: #fff; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>OneGrid Azure cost estimator</h1>
+  <span class="sub" id="priceMeta"></span>
+</header>
+<div class="layout">
+  <aside id="controls" aria-label="Estimate settings"></aside>
+  <main>
+    <div class="scenario" id="scenario"></div>
+    <div class="tiles" id="tiles"></div>
+    <div id="warnings"></div>
+    <div class="grid2">
+      <section class="panel" aria-labelledby="h-break">
+        <h2 id="h-break">Where the money goes</h2>
+        <div id="breakdown"></div>
+      </section>
+      <section class="panel" aria-labelledby="h-cmp">
+        <h2 id="h-cmp">Compare sizes</h2>
+        <div class="note" style="margin-bottom:6px">Each size at its own defaults, in your region, currency and purchase model. Your edits apply only to the selected size.</div>
+        <div class="cmp" id="cmp"></div>
+        <div class="cmplabels" id="cmpLabels"></div>
+        <div class="legend" id="cmpLegend"></div>
+      </section>
+    </div>
+    <section class="panel" aria-labelledby="h-bom">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+        <h2 id="h-bom" style="margin:0">Bill of materials</h2>
+        <div class="btnrow" style="margin:0">
+          <button class="btn" id="btnCsv">Download CSV</button>
+          <button class="btn" id="btnMd">Copy as Markdown</button>
+          <button class="btn" id="btnShare">Copy share link</button>
+          <button class="btn" id="btnPrint">Print</button>
+        </div>
+      </div>
+      <p class="note">Monthly cost at list price (730 hours). <b>Calculator</b> adds that service to your estimate in the Azure pricing calculator (each link adds one, and the calculator keeps them together in your browser). Enter the values in the Configuration and Quantity columns. <b>Pricing</b> opens the service's official pricing page.</p>
+      <div style="overflow-x:auto"><table class="bom" id="bom"></table></div>
+      <div id="oneTime" style="margin-top:12px"></div>
+    </section>
+    <section class="panel" aria-labelledby="h-method">
+      <h2 id="h-method">Method and assumptions</h2>
+      <ul class="assump" id="assumptions"></ul>
+    </section>
+  </main>
+</div>
+<div class="tip" id="tip" role="tooltip"></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script src="prices.js"></script>
+<script src="estimator.js"></script>
+<script>
+(function () {
+  'use strict';
+  var E = window.OneGridEstimator;
+  var PRICES = window.ONEGRID_PRICES;
+  var state = null;
+
+  var GROUPS = [
+    { id: 'fabric', label: 'Fabric', cats: ['fabric'], color: 'var(--s1)' },
+    { id: 'weather', label: 'Aurora weather', cats: ['weather'], color: 'var(--s2)' },
+    { id: 'appdata', label: 'App, AI and data', cats: ['ai', 'app', 'geo', 'storage'], color: 'var(--s3)' },
+    { id: 'network', label: 'Networking', cats: ['network'], color: 'var(--s4)' },
+    { id: 'ops', label: 'Security, monitoring, DR', cats: ['secops', 'bcdr'], color: 'var(--s5)' },
+    { id: 'other', label: 'Add-ons, platform, licences', cats: ['addons', 'platform', 'licensing'], color: 'var(--s6)' }
+  ];
+
+  var regionOpts = Object.keys(PRICES.regions).map(function (r) { return [r, PRICES.regions[r].label + (PRICES.regions[r].primary ? '' : ' (recovery)')]; });
+  var primaryRegions = regionOpts.filter(function (o) { return PRICES.regions[o[0]].primary; });
+  function multi(c) { return ['cold', 'warm', 'active'].indexOf(c.resilience.mode) >= 0; }
+
+  // Field schema: path, label, type, options, help, show(cfg)
+  var SECTIONS = [
+    { title: 'Users and AI', fields: [
+      { p: 'users', l: 'Chat users', t: 'num', min: 0 },
+      { p: 'chatsPerUserDay', l: 'Chats per user per workday', t: 'num', min: 0 },
+      { p: 'workdays', l: 'Workdays per month', t: 'num', min: 0, max: 31 },
+      { p: 'inTokPerChat', l: 'Input tokens per chat', t: 'num', step: 500, h: 'System prompt, history, data agent and tool results.' },
+      { p: 'outTokPerChat', l: 'Output tokens per chat', t: 'num', step: 100 },
+      { p: 'cachedShare', l: 'Cached input (%)', t: 'pct' },
+      { p: 'model', l: 'Model', t: 'sel', o: Object.keys(E.MODELS).map(function (k) { return [k, E.MODELS[k]]; }) },
+      { p: 'deployment', l: 'Deployment type', t: 'sel', o: [['gl', 'Global Standard (template)'], ['dz', 'Data Zone Standard']], h: 'Data Zone keeps processing in the US or EU data zone (about 10% more).' }
+    ] },
+    { title: 'Fabric capacity', fields: [
+      { p: 'fabric.mode', l: 'Capacity', t: 'sel', o: [['new', 'New capacity (createFabricCapacity)'], ['existing', 'Existing capacity (fabricCapacityId)']] },
+      { p: 'fabric.sku', l: 'SKU', t: 'sel', o: E.FABRIC_SKUS.map(function (s) { return [s, s + ' (' + E.fabricCU(s) + ' CU)']; }), show: function (c) { return c.fabric.mode === 'new'; } },
+      { p: 'fabric.hours', l: 'Hours running per month', t: 'sel', o: [[730, '730: always on'], [264, '264: 12 h x 22 workdays'], [176, '176: 8 h x 22 workdays']], num: true, show: function (c) { return c.fabric.mode === 'new'; }, h: 'Pausing stops compute billing (pay as you go only). DAX, KQL, refreshes and the data agent fail while paused.' }
+    ] },
+    { title: 'Application', fields: [
+      { p: 'app.sku', l: 'App Service plan', t: 'sel', o: E.APP_SKUS.map(function (s) { return [s, s + (E.TEMPLATE_APP_SKUS.indexOf(s) < 0 ? ' (template change)' : '')]; }) },
+      { p: 'app.instances', l: 'Instances', t: 'num', min: 1 },
+      { p: 'egressGB', l: 'Internet egress (GB/month)', t: 'num', min: 0 }
+    ] },
+    { title: 'Weather (Aurora)', fields: [
+      { p: 'aurora.enabled', l: 'Aurora GPU endpoint', t: 'chk' },
+      { p: 'aurora.gpu', l: 'GPU size', t: 'sel', o: Object.keys(E.GPU_SKUS).map(function (k) { return [k, k + ': ' + E.GPU_SKUS[k]]; }), show: function (c) { return c.aurora.enabled; } },
+      { p: 'aurora.instances', l: 'Instances', t: 'num', min: 1, show: function (c) { return c.aurora.enabled; } },
+      { p: 'aurora.mode', l: 'Running', t: 'sel', o: [['always', 'Always on (template)'], ['scheduled', 'Deployed only for runs']], show: function (c) { return c.aurora.enabled; }, h: 'A managed online endpoint can\'t scale to zero; the scheduled option deletes and redeploys the deployment around each forecast window.' },
+      { p: 'aurora.hours', l: 'GPU hours per month', t: 'num', min: 0, show: function (c) { return c.aurora.enabled && c.aurora.mode === 'scheduled'; } },
+      { p: 'job.enabled', l: 'Scheduled forecast job', t: 'chk' },
+      { p: 'job.runsPerDay', l: 'Runs per day', t: 'num', min: 0, show: function (c) { return c.job.enabled; } },
+      { p: 'job.minutesPerRun', l: 'Minutes per run', t: 'num', min: 1, show: function (c) { return c.job.enabled; } },
+      { p: 'acr.tier', l: 'Container Registry', t: 'sel', o: [['none', 'None (bring your own image)'], ['Basic', 'Basic (template)'], ['Standard', 'Standard'], ['Premium', 'Premium (private, geo-replication)']] }
+    ] },
+    { title: 'Geospatial', fields: [
+      { p: 'geocatalog.enabled', l: 'GeoCatalog (Planetary Computer Pro)', t: 'chk' }
+    ] },
+    { title: 'Networking', fields: [
+      { p: 'network.mode', l: 'Endpoints', t: 'sel', o: [['public', 'Public (baseline)'], ['private', 'Private endpoints + App Gateway WAF']] },
+      { p: 'network.appGwCU', l: 'App Gateway capacity units', t: 'num', min: 0, show: function (c) { return c.network.mode !== 'public'; } },
+      { p: 'network.peDataGB', l: 'Private endpoint traffic (GB)', t: 'num', min: 0, show: function (c) { return c.network.mode !== 'public'; } },
+      { p: 'network.amlFqdnFirewall', l: 'AML FQDN outbound rules (managed firewall)', t: 'chk', show: function (c) { return c.network.mode !== 'public' && c.aurora.enabled; } },
+      { p: 'network.frontDoor', l: 'Azure Front Door', t: 'sel', o: [['none', 'None'], ['Standard', 'Standard'], ['Premium', 'Premium (WAF, Private Link)']] },
+      { p: 'network.frontDoorRequestsM', l: 'Front Door requests (millions)', t: 'num', min: 0, show: function (c) { return c.network.frontDoor !== 'none'; } }
+    ] },
+    { title: 'Security and monitoring', fields: [
+      { p: 'security.defender', l: 'Defender for Cloud plans', t: 'chk', h: 'App Service, Storage, Key Vault, Resource Manager, CSPM.' },
+      { p: 'security.malwareScanGB', l: 'Malware scanning (GB uploaded)', t: 'num', min: 0, show: function (c) { return c.security.defender; } },
+      { p: 'monitoring.appInsights', l: 'Application Insights for the web app', t: 'chk' },
+      { p: 'monitoring.retentionDays', l: 'Log retention (days)', t: 'sel', o: [[30, '30'], [90, '90'], [180, '180'], [365, '365'], [730, '730']], num: true },
+      { p: 'monitoring.sentinel', l: 'Microsoft Sentinel', t: 'chk' },
+      { p: 'monitoring.sentinelShare', l: 'Share of logs to Sentinel (%)', t: 'pct', show: function (c) { return c.monitoring.sentinel; } }
+    ] },
+    { title: 'Add-ons', fields: [
+      { p: 'addons.foundryIQ', l: 'Foundry IQ manuals (AI Search)', t: 'chk' },
+      { p: 'addons.searchTier', l: 'Search tier', t: 'sel', o: [['basic', 'Basic (bolt-on default)'], ['s1', 'Standard S1'], ['s2', 'Standard S2']], show: function (c) { return c.addons.foundryIQ; } },
+      { p: 'addons.searchReplicas', l: 'Search replicas', t: 'num', min: 1, show: function (c) { return c.addons.foundryIQ; } },
+      { p: 'addons.teamsBot', l: 'Teams bot', t: 'chk' },
+      { p: 'addons.sreAgent', l: 'Azure SRE Agent', t: 'chk' },
+      { p: 'addons.sreActiveAAU', l: 'SRE Agent active AAU per month', t: 'num', min: 0, show: function (c) { return c.addons.sreAgent; } },
+      { p: 'addons.dataPlane', l: 'PI / database forwarders', t: 'chk' }
+    ] },
+    { title: 'Platform share (hub)', fields: [
+      { p: 'platform.include', l: 'Include hub services', t: 'chk', h: 'Usually paid by the platform team. Include to show a fully loaded cost.' },
+      { p: 'platform.sharePct', l: 'Share charged to OneGrid (%)', t: 'num', min: 0, max: 100, show: function (c) { return c.platform.include; } },
+      { p: 'platform.firewall', l: 'Hub firewall', t: 'sel', o: [['Basic', 'Basic'], ['Standard', 'Standard'], ['Premium', 'Premium']], show: function (c) { return c.platform.include; } },
+      { p: 'platform.firewallGB', l: 'Firewall data processed (GB)', t: 'num', min: 0, show: function (c) { return c.platform.include; } },
+      { p: 'platform.vpn', l: 'VPN gateway', t: 'chk', show: function (c) { return c.platform.include; } },
+      { p: 'platform.dnsResolver', l: 'DNS Private Resolver', t: 'chk', show: function (c) { return c.platform.include; } },
+      { p: 'platform.privateDnsZones', l: 'Private DNS zones', t: 'num', min: 0, show: function (c) { return c.platform.include; } }
+    ] },
+    { title: 'Licensing (not Azure)', fields: [
+      { p: 'licensing.pbiProUsers', l: 'Power BI Pro users', t: 'num', min: 0, h: 'Authors, and Fabric-portal viewers on capacities below F64. App users don\'t need one.' }
+    ] }
+  ];
+
+  var DATA_FIELDS = [
+    { p: 'data.tags', l: 'PI tags', t: 'num', min: 0, step: 100 },
+    { p: 'data.intervalSec', l: 'Sample interval (seconds)', t: 'num', min: 1 },
+    { p: 'data.hotDays', l: 'Eventhouse hot cache (days)', t: 'num', min: 0 },
+    { p: 'data.retentionDays', l: 'Eventhouse retention (days)', t: 'num', min: 1 },
+    { p: 'data.bytesPerRow', l: 'Compressed bytes per row', t: 'num', min: 1 },
+    { p: 'data.lakehouseGB', l: 'Lakehouse (GB)', t: 'num', min: 0 },
+    { p: 'data.blobGB', l: 'Blob storage (GB)', t: 'num', min: 0 },
+    { p: 'data.imageryGB', l: 'GeoCatalog imagery (GB)', t: 'num', min: 0 },
+    { p: 'data.imageryIngestVcpuH', l: 'Imagery ingest (vCPU-h/month)', t: 'num', min: 0 },
+    { p: 'data.logGBPerDay', l: 'Logs (GB/day)', t: 'num', min: 0, step: 0.1 },
+    { p: 'data.monthlyChangePct', l: 'Data changed per month (%)', t: 'num', min: 0, max: 100 }
+  ];
+
+  var DR_FIELDS = [
+    { p: 'storage.redundancy', l: 'Blob redundancy', t: 'sel', o: ['LRS', 'ZRS', 'GRS', 'RA-GRS', 'GZRS', 'RA-GZRS'].map(function (x) { return [x, x]; }) },
+    { p: 'resilience.secondaryFabric', l: 'Recovery Fabric capacity', t: 'sel', o: [['none', 'None (create at failover)'], ['paused', 'Created, paused'], ['small', 'Small, running'], ['same', 'Same SKU, running']], show: multi },
+    { p: 'resilience.secondaryFabricSku', l: 'Recovery SKU', t: 'sel', o: E.FABRIC_SKUS.map(function (s) { return [s, s]; }), show: function (c) { return multi(c) && c.resilience.secondaryFabric === 'small'; } },
+    { p: 'resilience.secondaryAppInstances', l: 'Standby app instances', t: 'num', min: 1, show: function (c) { return c.resilience.mode === 'warm'; } },
+    { p: 'resilience.drillGpuHours', l: 'DR drill GPU hours / month', t: 'num', min: 0, show: function (c) { return c.resilience.mode === 'warm'; } },
+    { p: 'backup.versioning', l: 'Blob versioning + soft delete', t: 'chk' },
+    { p: 'backup.versioningOverheadPct', l: 'Version overhead (%)', t: 'num', min: 0, show: function (c) { return c.backup.versioning; } },
+    { p: 'backup.vault', l: 'Azure Backup (vaulted Blob backup)', t: 'chk' },
+    { p: 'backup.oneLakeBcdr', l: 'OneLake BCDR (Fabric DR setting)', t: 'chk', show: multi },
+    { p: 'backup.geoCatalogBcdr', l: 'GeoCatalog BCDR', t: 'chk', show: multi },
+    { p: 'backup.acrReplica', l: 'Registry geo-replica', t: 'chk', show: multi }
+  ];
+
+  // ------------------------------------------------------------ helpers
+  function el(tag, attrs, html) {
+    var e = document.createElement(tag);
+    if (attrs) Object.keys(attrs).forEach(function (k) { if (attrs[k] !== undefined && attrs[k] !== null) e.setAttribute(k, attrs[k]); });
+    if (html !== undefined) e.innerHTML = html;
+    return e;
+  }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
+  function money(x, cur, digits) {
+    return new Intl.NumberFormat('en-US', { style: 'currency', currency: cur || state.currency, maximumFractionDigits: digits == null ? 0 : digits, minimumFractionDigits: digits == null ? 0 : digits }).format(x);
+  }
+  function toast(msg) { var t = document.getElementById('toast'); t.textContent = msg; t.style.display = 'block'; clearTimeout(toast._t); toast._t = setTimeout(function () { t.style.display = 'none'; }, 2200); }
+
+  // ------------------------------------------------------------ controls
+  function fieldRow(f) {
+    var id = 'f_' + f.p.replace(/\./g, '_');
+    var row = el('div', { class: 'field', 'data-path': f.p });
+    row.appendChild(el('label', { for: id }, esc(f.l)));
+    var input;
+    if (f.t === 'sel') {
+      input = el('select', { id: id });
+      f.o.forEach(function (o) { var opt = el('option', { value: o[0] }, esc(o[1])); input.appendChild(opt); });
+      input.addEventListener('change', function () { set(f.p, f.num ? Number(input.value) : input.value); });
+    } else if (f.t === 'chk') {
+      input = el('input', { id: id, type: 'checkbox' });
+      input.addEventListener('change', function () { set(f.p, input.checked); });
+    } else {
+      input = el('input', { id: id, type: 'number', min: f.min, max: f.max, step: f.step || (f.t === 'pct' ? 5 : 'any') });
+      input.addEventListener('change', function () { var v = Number(input.value) || 0; set(f.p, f.t === 'pct' ? v / 100 : v); });
+    }
+    row.appendChild(input);
+    if (f.h) row.appendChild(el('div', { class: 'help' }, esc(f.h)));
+    row._field = f; row._input = input;
+    return row;
+  }
+
+  var rows = [];
+  function buildControls() {
+    var aside = document.getElementById('controls');
+    aside.innerHTML = '';
+    aside.appendChild(el('h3', null, 'T-shirt size'));
+    var cards = el('div', { class: 'cards', role: 'group', 'aria-label': 'Size' });
+    E.SIZES.forEach(function (s) {
+      var b = el('button', { class: 'card', 'data-size': s.id, 'aria-pressed': 'false', title: s.tier }, '<b>' + s.id + '</b><span>' + esc(s.name) + '</span>');
+      b.addEventListener('click', function () { var keep = { region: state.region, secondaryRegion: state.secondaryRegion, currency: state.currency, purchase: state.purchase }; state = E.configFor(s.id, keep); render(); });
+      cards.appendChild(b);
+    });
+    aside.appendChild(cards);
+    aside.appendChild(el('p', { class: 'blurb', id: 'sizeBlurb' }));
+
+    aside.appendChild(el('h3', null, 'Region and pricing'));
+    [
+      { p: 'region', l: 'Primary region', t: 'sel', o: primaryRegions, h: 'Regions the template allows (GeoCatalog availability).' },
+      { p: 'secondaryRegion', l: 'Recovery region', t: 'sel', o: [['', 'Azure pair (default)']].concat(regionOpts) },
+      { p: 'currency', l: 'Currency', t: 'sel', o: Object.keys(PRICES.fx).sort().map(function (c) { return [c, c]; }) },
+      { p: 'purchase', l: 'Purchase model', t: 'sel', o: [['payg', 'Pay as you go'], ['1y', '1-year reservations'], ['3y', '3-year reservations']], h: 'Reservations apply to Fabric, the Aurora GPU and Premium App Service plans.' }
+    ].forEach(function (f) { var r = fieldRow(f); rows.push(r); aside.appendChild(r); });
+
+    aside.appendChild(el('h3', null, 'Data volume'));
+    var vchips = el('div', { class: 'chips' });
+    E.VOLUMES.forEach(function (v) {
+      var b = el('button', { class: 'chip', 'data-volume': v.id, 'aria-pressed': 'false', title: v.blurb }, esc(v.name));
+      b.addEventListener('click', function () { E.applyVolume(state, v.id); render(); });
+      vchips.appendChild(b);
+    });
+    aside.appendChild(vchips);
+    aside.appendChild(el('p', { class: 'blurb', id: 'volumeBlurb' }));
+    var dv = el('details', { class: 'sec' });
+    dv.appendChild(el('summary', null, 'Data volume details'));
+    DATA_FIELDS.forEach(function (f) { var r = fieldRow(f); rows.push(r); dv.appendChild(r); });
+    dv.appendChild(el('div', { class: 'derived', id: 'derivedData' }));
+    aside.appendChild(dv);
+
+    aside.appendChild(el('h3', null, 'HA / DR and backup'));
+    var rchips = el('div', { class: 'chips' });
+    E.RESILIENCE.forEach(function (r) {
+      var b = el('button', { class: 'chip', 'data-res': r.id, 'aria-pressed': 'false', title: r.blurb }, esc(r.name));
+      b.addEventListener('click', function () { E.applyResilience(state, r.id); render(); });
+      rchips.appendChild(b);
+    });
+    aside.appendChild(rchips);
+    aside.appendChild(el('p', { class: 'blurb', id: 'resBlurb' }));
+    var dr = el('details', { class: 'sec', open: '' });
+    dr.appendChild(el('summary', null, 'Resilience and backup options'));
+    DR_FIELDS.forEach(function (f) { var r = fieldRow(f); rows.push(r); dr.appendChild(r); });
+    aside.appendChild(dr);
+
+    aside.appendChild(el('h3', null, 'Service options'));
+    SECTIONS.forEach(function (sec, i) {
+      var d = el('details', { class: 'sec' });
+      if (i < 2) d.setAttribute('open', '');
+      d.appendChild(el('summary', null, esc(sec.title)));
+      sec.fields.forEach(function (f) { var r = fieldRow(f); rows.push(r); d.appendChild(r); });
+      aside.appendChild(d);
+    });
+    var br = el('div', { class: 'btnrow' });
+    var reset = el('button', { class: 'btn' }, 'Reset to size defaults');
+    reset.addEventListener('click', function () { var keep = { region: state.region, secondaryRegion: state.secondaryRegion, currency: state.currency, purchase: state.purchase }; state = E.configFor(state.size, keep); render(); });
+    br.appendChild(reset);
+    aside.appendChild(br);
+  }
+
+  function set(path, value) {
+    E.setPath(state, path, value);
+    if (path === 'resilience.mode') state.resiliencePreset = value;
+    render();
+  }
+
+  function syncControls() {
+    rows.forEach(function (r) {
+      var f = r._field, v = E.getPath(state, f.p);
+      if (f.t === 'chk') r._input.checked = !!v;
+      else if (f.t === 'pct') r._input.value = Math.round((v || 0) * 100);
+      else r._input.value = v == null ? '' : v;
+      r.classList.toggle('hidden', !!(f.show && !f.show(state)));
+    });
+    document.querySelectorAll('[data-size]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-size') === state.size)); });
+    document.querySelectorAll('[data-volume]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-volume') === state.volume)); });
+    document.querySelectorAll('[data-res]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.getAttribute('data-res') === state.resilience.mode)); });
+    var size = E.SIZES.filter(function (s) { return s.id === state.size; })[0];
+    document.getElementById('sizeBlurb').innerHTML = '<b>' + esc(size.tier) + '.</b> ' + esc(size.blurb);
+    var vol = E.VOLUMES.filter(function (v) { return v.id === state.volume; })[0];
+    document.getElementById('volumeBlurb').textContent = vol ? vol.blurb + ' Starting Fabric SKU: ' + vol.fabricHint + '.' : '';
+    var res = E.RESILIENCE.filter(function (r) { return r.id === state.resilience.mode; })[0];
+    document.getElementById('resBlurb').textContent = res ? res.blurb : '';
+    var D = E.derived(state);
+    document.getElementById('derivedData').innerHTML =
+      'rows/day       ' + Math.round(D.rowsPerDay).toLocaleString() + '<br>' +
+      'rows retained  ' + (D.rowsRetained / 1e9).toFixed(2) + ' B<br>' +
+      'Eventhouse     ' + D.eventhouseGB.toFixed(1) + ' GB<br>' +
+      'hot cache      ' + D.hotGB.toFixed(1) + ' GB';
+  }
+
+  // ------------------------------------------------------------ outputs
+  function render() {
+    syncControls();
+    var est = E.estimate(state, PRICES);
+    var cur = state.currency;
+    var size = E.SIZES.filter(function (s) { return s.id === state.size; })[0];
+    document.getElementById('scenario').innerHTML = '<b>' + esc(size.id + ' · ' + size.name) + '</b> · ' + esc(est.regionLabel) +
+      (est.derived.multi ? ' + ' + esc(est.secondaryLabel) + ' (recovery)' : '') + ' · ' +
+      esc({ payg: 'Pay as you go', '1y': '1-year reservations', '3y': '3-year reservations' }[state.purchase]) + ' · ' + esc(cur);
+
+    var top = est.drivers[0];
+    var tiles = [
+      { k: 'Monthly, Azure', v: money(est.azureMonthly), s: est.byCategory.platform ? 'incl. ' + money(est.byCategory.platform) + ' platform share' : 'workload resources' },
+      { k: 'Annual, Azure', v: money(est.azureMonthly * 12), s: est.byCategory.licensing ? '+ ' + money(est.byCategory.licensing * 12) + '/yr licences' : 'list price, before discounts' },
+      { k: 'Largest driver', v: top ? Math.round(top.monthly / Math.max(1, est.monthly) * 100) + '%' : '-', s: top ? top.item : '' },
+      { k: 'One-time per deployment', v: money(est.oneTimeTotal, cur, 2), s: 'deployment scripts and image build' }
+    ];
+    document.getElementById('tiles').innerHTML = tiles.map(function (t) {
+      return '<div class="tile"><div class="k">' + esc(t.k) + '</div><div class="v">' + esc(t.v) + '</div><div class="s">' + esc(t.s) + '</div></div>';
+    }).join('');
+
+    var w = document.getElementById('warnings');
+    w.innerHTML = est.warnings.length ? '<div class="warns"><b>Check these</b><ul>' + est.warnings.map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul></div>' : '';
+
+    // Breakdown: one series, sorted.
+    var cats = E.CATEGORIES.map(function (c) { return { label: c.label, v: est.byCategory[c.id] || 0 }; }).filter(function (c) { return c.v > 0; }).sort(function (a, b) { return b.v - a.v; });
+    var max = cats.length ? cats[0].v : 1;
+    document.getElementById('breakdown').innerHTML = cats.map(function (c) {
+      return '<div class="hbar" data-tip="' + esc(c.label + '|' + money(c.v) + ' per month|' + Math.round(c.v / est.monthly * 100) + '% of total') + '"><div class="lab">' + esc(c.label) + '</div><div class="track"><div class="fill" style="width:' + (c.v / max * 100).toFixed(2) + '%"></div></div><div class="val">' + money(c.v) + '</div></div>';
+    }).join('') || '<p class="note">Nothing selected.</p>';
+
+    renderCompare(est);
+    renderBom(est);
+    renderAssumptions(est);
+    try { history.replaceState(null, '', '#' + encodeState()); } catch (e) { /* file:// in some browsers */ }
+  }
+
+  function renderCompare(current) {
+    var keep = { region: state.region, secondaryRegion: state.secondaryRegion, currency: state.currency, purchase: state.purchase };
+    var ests = E.SIZES.map(function (s) { return s.id === state.size ? current : E.estimate(E.configFor(s.id, keep), PRICES); });
+    var max = Math.max.apply(null, ests.map(function (e) { return e.monthly; })) || 1;
+    var cmp = document.getElementById('cmp');
+    cmp.innerHTML = '';
+    ests.forEach(function (e, i) {
+      var col = el('div', { class: 'col' + (E.SIZES[i].id === state.size ? ' current' : '') });
+      var tipRows = [];
+      GROUPS.forEach(function (g) {
+        var v = g.cats.reduce(function (s, c) { return s + (e.byCategory[c] || 0); }, 0);
+        if (v <= 0) return;
+        col.appendChild(el('div', { class: 'seg', style: 'height:' + (v / max * 100).toFixed(2) + '%;background:' + g.color }));
+        tipRows.push(g.label + '|' + money(v));
+      });
+      var tot = el('div', { class: 'tot', style: 'bottom:calc(' + (e.monthly / max * 100).toFixed(2) + '% + 3px)' }, esc(money(e.monthly)));
+      col.appendChild(tot);
+      col.setAttribute('data-tip', E.SIZES[i].id + ' · ' + E.SIZES[i].name + '|' + money(e.monthly) + ' per month|' + tipRows.join('|'));
+      cmp.appendChild(col);
+    });
+    document.getElementById('cmpLabels').innerHTML = E.SIZES.map(function (s) { return '<div><b>' + s.id + '</b> ' + esc(s.name) + '</div>'; }).join('');
+    document.getElementById('cmpLegend').innerHTML = GROUPS.map(function (g) { return '<span><i style="background:' + g.color + '"></i>' + esc(g.label) + '</span>'; }).join('');
+  }
+
+  function renderBom(est) {
+    var t = document.getElementById('bom');
+    var html = '<thead><tr><th>Service and item</th><th>Configuration</th><th>Quantity</th><th>Unit price (USD list)</th><th>Region</th><th class="num">Monthly (' + esc(est.currency) + ')</th><th>Links</th></tr></thead><tbody>';
+    E.CATEGORIES.forEach(function (c) {
+      var ls = est.lines.filter(function (l) { return l.cat === c.id; });
+      if (!ls.length) return;
+      html += '<tr class="cat"><td colspan="5">' + esc(c.label) + '</td><td class="num">' + money(est.byCategory[c.id] || 0) + '</td><td></td></tr>';
+      ls.forEach(function (l) {
+        var meters = l.meters.map(function (m) { return m.meter ? (m.product ? m.product + ' / ' : '') + m.meter + (m.term ? ' (' + m.term + ')' : '') + (m.fallback ? ' [' + m.region + ' rate]' : '') : ''; }).filter(Boolean).join('; ');
+        html += '<tr class="' + (l.monthly === 0 ? 'zero' : '') + '"><td><b>' + esc(l.item) + '</b><div class="meter">' + esc(l.service || '') + (meters ? ' · meter: ' + esc(meters) : '') + '</div>' + (l.note ? '<div class="meter">' + esc(l.note) + '</div>' : '') + '</td>' +
+          '<td>' + esc(l.config) + (l.calcHint ? '<div class="meter">Calculator: ' + esc(l.calcHint) + '</div>' : '') + '</td><td>' + esc(l.qty) + '</td><td>' + esc(l.unit) + '</td><td>' + esc(l.regionLabel) + '</td>' +
+          '<td class="num">' + money(l.monthly, est.currency, 2) + '</td><td class="links">' +
+          (l.calcUrl ? '<a href="' + l.calcUrl + '" target="_blank" rel="noopener">Calculator ↗</a>' : '') +
+          (l.pageUrl ? '<a href="' + l.pageUrl + '" target="_blank" rel="noopener">Pricing ↗</a>' : '') + '</td></tr>';
+      });
+    });
+    html += '<tr class="cat"><td colspan="5">Total per month</td><td class="num">' + money(est.monthly, est.currency, 2) + '</td><td></td></tr></tbody>';
+    t.innerHTML = html;
+    document.getElementById('oneTime').innerHTML = '<b>One-time, each deployment:</b> ' + est.oneTime.map(function (o) { return esc(o.item) + ' (' + esc(o.config) + '): ' + money(o.cost, est.currency, 2); }).join('; ') + '.';
+  }
+
+  function renderAssumptions(est) {
+    var D = est.derived;
+    var items = [
+      'Prices are Microsoft retail list prices from the <a href="https://learn.microsoft.com/rest/api/cost-management/retail-prices/azure-retail-prices" target="_blank" rel="noopener">Azure Retail Prices API</a>, the source behind the pricing calculator, pulled ' + esc((PRICES.generated || '').slice(0, 10)) + '. Your agreement (EA, MCA, CSP), Azure credits and savings plans change the price; check actual spend in Cost Management.',
+      'Non-USD currencies use the conversion the API applies to list prices (' + Object.keys(PRICES.fx).filter(function (c) { return c !== 'USD'; }).map(function (c) { return c + ' ' + PRICES.fx[c]; }).join(', ') + ' per USD).',
+      'A month is 730 hours, as in the calculator. Always-on resources (Fabric, App Service, the Aurora GPU, gateways, private endpoints) bill every hour they exist.',
+      'Tokens: ' + Math.round(D.chats).toLocaleString() + ' chats a month (users x chats per workday x workdays), ' + state.inTokPerChat + ' input and ' + state.outTokPerChat + ' output tokens each, ' + Math.round(state.cachedShare * 100) + '% of input cached. Peak load is about ' + D.peakTPM.toLocaleString() + ' tokens per minute (a workday\'s chats over 8 hours, x3 peak).',
+      'Eventhouse volume = tags x (86,400 / interval) x retention days x ' + state.data.bytesPerRow + ' bytes per row (the repo\'s PI model puts 3.1 B rows at 60-125 GB). Data in the hot cache is also billed as OneLake cache.',
+      'Fabric SKU sizes are starting points: the deploy wizard requires F8 and the live demo runs on F8. Microsoft publishes no formula for capacity units; confirm the size with the Fabric Capacity Metrics app during a pilot. The Fabric data agent, Digital Twin Builder, notebooks, pipelines and Eventstream run on the capacity at no extra charge.',
+      'The Aurora GPU endpoint (Azure Machine Learning managed online endpoint) is billed as its VM size and can\'t scale to zero: delete the deployment to stop billing. The forecast job is priced after the Container Apps monthly free grant.',
+      'Not priced: Entra ID P1/P2, ExpressRoute circuits, Microsoft 365 and Copilot licences, support plans, Azure Maps (optional; not provisioned), Defender for AI services (per token), and data egress from on-premises PI hosts. Open-Meteo\'s free tier is non-commercial; a commercial plan may be needed.',
+      'Multiregion options follow docs/architecture/multiregion.md: cold = replicated storage and repository; warm = running app and storage, paused or small capacity, GPU on demand; active-active = two running stamps. Eventhouse isn\'t covered by the OneLake DR setting.'
+    ];
+    document.getElementById('assumptions').innerHTML = items.map(function (x) { return '<li>' + x + '</li>'; }).join('');
+  }
+
+  // ------------------------------------------------------------ tooltips
+  var tip = document.getElementById('tip');
+  document.addEventListener('mousemove', function (ev) {
+    var t = ev.target.closest && ev.target.closest('[data-tip]');
+    if (!t) { tip.style.display = 'none'; return; }
+    var parts = t.getAttribute('data-tip').split('|');
+    tip.innerHTML = '<b>' + esc(parts[0]) + '</b>' + parts.slice(1).map(function (p, i) {
+      if (i === 0) return '<div>' + esc(p) + '</div>';
+      return '<div class="row"><span>' + esc(p) + '</span></div>';
+    }).join('');
+    tip.style.display = 'block';
+    var x = Math.min(ev.clientX + 14, window.innerWidth - tip.offsetWidth - 8);
+    var y = Math.min(ev.clientY + 14, window.innerHeight - tip.offsetHeight - 8);
+    tip.style.left = x + 'px'; tip.style.top = y + 'px';
+  });
+
+  // ------------------------------------------------------------ export
+  function csvCell(v) { var s = String(v == null ? '' : v); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; }
+  function rowsForExport(est) {
+    return est.lines.map(function (l) {
+      return [E.CATEGORIES.filter(function (c) { return c.id === l.cat; })[0].label, l.service, l.item, l.config, l.qty, l.unit, l.regionLabel, l.monthly.toFixed(2),
+        l.meters.map(function (m) { return m.meter || ''; }).join('; '), l.calcHint || '', l.calcUrl || '', l.pageUrl || ''];
+    });
+  }
+  document.getElementById('btnCsv').addEventListener('click', function () {
+    var est = E.estimate(state, PRICES);
+    var head = ['Category', 'Service', 'Item', 'Configuration', 'Quantity', 'Unit price (USD list)', 'Region', 'Monthly (' + est.currency + ')', 'Meters', 'Calculator entry', 'Calculator link', 'Pricing page'];
+    var lines = [head].concat(rowsForExport(est)).concat([['Total', '', '', '', '', '', '', est.monthly.toFixed(2)]]);
+    var blob = new Blob([lines.map(function (r) { return r.map(csvCell).join(','); }).join('\r\n')], { type: 'text/csv' });
+    var a = el('a', { href: URL.createObjectURL(blob), download: 'onegrid-estimate-' + state.size + '-' + state.region + '.csv' });
+    document.body.appendChild(a); a.click(); a.remove();
+  });
+  document.getElementById('btnMd').addEventListener('click', function () {
+    var est = E.estimate(state, PRICES);
+    var md = '| Category | Item | Configuration | Quantity | Monthly (' + est.currency + ') |\n|---|---|---|---|---:|\n' +
+      est.lines.filter(function (l) { return l.monthly > 0; }).map(function (l) {
+        return '| ' + [E.CATEGORIES.filter(function (c) { return c.id === l.cat; })[0].label, l.item, l.config, l.qty, l.monthly.toFixed(2)].map(function (x) { return String(x).replace(/\|/g, '/'); }).join(' | ') + ' |';
+      }).join('\n') + '\n| **Total** | | | | **' + est.monthly.toFixed(2) + '** |\n';
+    navigator.clipboard.writeText(md).then(function () { toast('Markdown copied'); }, function () { toast('Copy failed'); });
+  });
+  document.getElementById('btnShare').addEventListener('click', function () {
+    navigator.clipboard.writeText(location.href.split('#')[0] + '#' + encodeState()).then(function () { toast('Share link copied'); }, function () { toast('Copy failed'); });
+  });
+  document.getElementById('btnPrint').addEventListener('click', function () { window.print(); });
+
+  function encodeState() { return btoa(unescape(encodeURIComponent(JSON.stringify(state)))); }
+  function decodeState(h) {
+    try {
+      var cfg = JSON.parse(decodeURIComponent(escape(atob(h))));
+      var base = E.configFor(cfg.size || 'S');
+      (function merge(dst, src) { Object.keys(src).forEach(function (k) { if (src[k] && typeof src[k] === 'object' && !Array.isArray(src[k]) && dst[k] && typeof dst[k] === 'object') merge(dst[k], src[k]); else dst[k] = src[k]; }); })(base, cfg);
+      return base;
+    } catch (e) { return null; }
+  }
+
+  document.getElementById('priceMeta').innerHTML = 'Azure list prices from the Retail Prices API, ' + esc((PRICES.generated || '').slice(0, 10)) +
+    ' · <a href="https://azure.microsoft.com/en-us/pricing/calculator/" target="_blank" rel="noopener">Azure pricing calculator ↗</a>';
+  state = (location.hash.length > 1 && decodeState(location.hash.slice(1))) || E.configFor('M', { region: 'eastus' });
+  buildControls();
+  render();
+})();
+</script>
+</body>
+</html>
